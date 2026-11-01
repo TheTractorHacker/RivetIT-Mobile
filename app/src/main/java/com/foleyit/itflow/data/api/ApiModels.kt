@@ -175,8 +175,34 @@ data class ProjectTask(
     @SerializedName("milestone_id") val milestoneId: Int?,
     @SerializedName("completed_at") val completedAt: String?,
     @SerializedName("assigned_to") val assignedTo: String?,
-    @SerializedName("ticket_number") val ticketNumber: String?
+    @SerializedName("ticket_number") val ticketNumber: String?,
+    // Added to api/v1/tasks in RivetIT 26.10.80 (DB 2.6.207-2.6.209). Gson bypasses Kotlin
+    // defaults, so every one of these is nullable and read through the helpers in TaskModel.kt;
+    // an older server simply omits them.
+    val priority: Int? = null,
+    @SerializedName("priority_name") val priorityName: String? = null,
+    val description: String? = null,
+    val color: String? = null,
+    val labels: List<TaskLabel>? = null,
+    @SerializedName("parent_id") val parentId: Int? = null,
+    val assignees: List<TaskAssignee>? = null,
+    val checklist: TaskChecklistProgress? = null
 )
+
+data class TaskLabel(val id: Int, val name: String, val color: String?)
+data class TaskAssignee(val id: Int, val name: String, val primary: Boolean?)
+data class TaskChecklistProgress(val done: Int?, val total: Int?)
+
+data class TaskChecklistItem(val id: Int, val text: String, val done: Boolean)
+data class TaskChecklistResponse(val items: List<TaskChecklistItem>?)
+data class TaskSubtask(val id: Int, val name: String, val done: Boolean)
+data class TaskSubtasksResponse(val subtasks: List<TaskSubtask>?)
+data class TaskComment(
+    val id: Int, @SerializedName("user_id") val userId: Int?, val user: String?, val body: String,
+    @SerializedName("created_at") val createdAt: String?,
+    @SerializedName("updated_at") val updatedAt: String?
+)
+data class TaskCommentsResponse(val comments: List<TaskComment>?)
 
 data class ProjectTicket(
     val id: Int, val number: String, val subject: String,
