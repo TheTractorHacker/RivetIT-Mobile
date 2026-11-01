@@ -102,6 +102,17 @@ First pass against a live fictional backend (a Summit Ridge demo server running 
 
 **Still not covered:** a mid-range physical device for performance, an actual TalkBack session (TalkBack starts on the emulator but the image has no speech data, so its announcements cannot be captured headlessly; the unlabeled-control check above is static), attachment upload (no UI exists), push notification delivery, and the landscape layouts of every route. This issue should stay open for those.
 
+## Project tasks pass (2026-11-01, branch beta-i9, unreleased)
+
+RivetIT 26.10.80 added priority, labels, colour, description, subtasks, checklists, comments and a PATCH route to `api/v1/tasks`. `projects/{id}` now shows them. Screenshots are in [qa/issue-9/tasks](qa/issue-9/tasks/).
+
+- Task cards: colour accent, priority chip, label chips, checklist progress, wrapped long titles; tasks grouped by To Do / In Progress / Blocked / Done; subtasks (`parent_id`) are not shown as board cards. Empty-tasks state added; the progress bar animates.
+- Press-and-hold drag: a long press picks the card up (haptic, lift and tint), a "Drop on a status" strip appears, and releasing over a chip sends `PATCH /tasks/{id}` with the new status. The same moves are TalkBack custom actions ("Move to ...") and status chips in the detail sheet.
+- Task detail sheet (tap a card): status chips, description, assignees, checklist (toggle and add), subtasks (list and add), comments (list and add). Each section has its own loading / empty / error-with-Retry state; HTTP 409 from a server whose database update has not run reads as "not available until the server finishes its database update". Errors show inside the sheet because the screen's snackbar sits behind the sheet scrim.
+- Motion uses the existing Compose tween/spring specs, so the system animation scale (0x = off) applies; no new infinite animations.
+
+Verified on a Pixel-class AVD (1080x2400, Android 36) against a throwaway mock API with fictional data (HTTPS, self-signed certificate): list rendering light and dark, drag pickup, hover highlight and drop (the mock saw `PATCH /tasks/1` and the card moved to Blocked), checklist toggle (mock saw the PATCH; card count went 2/4 to 3/4), and the network-failure states with the mock stopped. Not verified: a real RivetIT server, older servers that omit the new fields (covered only by unit tests), tablet and landscape layouts for this screen, TalkBack announcements, create/edit/delete of tasks and labels (no UI; the API supports it), attachments, and a mid-range device.
+
 ## Sheets and dialogs
 
 These are code inventory entries, not visual verification. Names/roles should be checked on a device in light and dark modes.
