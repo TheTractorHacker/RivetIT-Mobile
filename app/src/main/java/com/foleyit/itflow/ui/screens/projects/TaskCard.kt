@@ -162,7 +162,9 @@ fun TaskCard(
                 val meta = listOfNotNull(
                     task.assignedTo,
                     task.dueAt?.takeIf { it.isNotBlank() }?.let { "Due ${fmtDate(it)}" },
-                    task.ticketNumber?.let { "Ticket $it" }
+                    task.ticketNumber?.let { "Ticket $it" },
+                    if (task.reminderRaw() != null && !task.reminderDelivered()) "Reminder set" else null,
+                    task.repeatText()
                 )
                 if (meta.isNotEmpty()) {
                     Text(meta.joinToString(" • "), Modifier.padding(start = 48.dp),
