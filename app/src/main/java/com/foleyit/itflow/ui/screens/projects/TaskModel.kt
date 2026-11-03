@@ -29,6 +29,19 @@ fun ProjectTask.checklistText(): String? {
     return if (total > 0) "${checklist?.done ?: 0}/$total" else null
 }
 
+/** "Every 2 weeks" / "Every day"; null when the task does not repeat or the rule is unusable. */
+fun ProjectTask.repeatText(): String? {
+    val n = repeat?.interval ?: return null
+    val unit = repeat.unit?.trim()?.lowercase()?.takeIf { it in setOf("day", "week", "month", "year") } ?: return null
+    return if (n <= 1) "Every $unit" else "Every $n ${unit}s"
+}
+
+/** The reminder time as the server sent it, or null when none is set. */
+fun ProjectTask.reminderRaw(): String? = reminderAt?.trim()?.takeIf { it.isNotEmpty() }
+
+/** True once the server has delivered the reminder (it is then shown as "sent"). */
+fun ProjectTask.reminderDelivered(): Boolean = reminderRaw() != null && !reminderSentAt.isNullOrBlank()
+
 /**
  * Drag-and-drop target resolution: given the drop point and the measured left/top/right/bottom of
  * each status chip, return the status under the point, or null when released over nothing.

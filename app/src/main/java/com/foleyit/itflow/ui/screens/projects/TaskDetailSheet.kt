@@ -103,6 +103,38 @@ fun TaskDetailSheet(
             if (meta.isNotEmpty()) Text(meta.joinToString(" • "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!task.description.isNullOrBlank()) Text(task.description!!, style = MaterialTheme.typography.bodyMedium)
 
+            // ── Reminder / repeat (DB 2.6.209; hidden on servers that do not send them) ──
+            if (task.reminderRaw() != null || task.repeatText() != null) {
+                SheetSection("Reminder and repeat", null) {
+                    task.reminderRaw()?.let { r ->
+                        Row(Modifier.fillMaxWidth().animateContentSize(), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Notifications, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                (if (task.reminderDelivered()) "Sent for " else "Reminds ") + fmtDate(r),
+                                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium
+                            )
+                            TextButton(
+                                enabled = "reminder" !in busy,
+                                onClick = {
+                                    write("reminder", "Couldn't clear reminder") {
+                                        task = ApiClient.service().updateTask(initial.id, mapOf("reminder_at" to ""))
+                                        onChanged(task)
+                                    }
+                                }
+                            ) { Text("Clear") }
+                        }
+                    }
+                    task.repeatText()?.let {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Repeat, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(8.dp))
+                            Text(it, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+
             // ── Checklist ──
             SheetSection("Checklist", (checklist.value?.getOrNull())?.let { l -> "${l.count { it.done }}/${l.size}" }) {
                 SectionBody(checklist.value, reloadChecklist, "No checklist items") { items ->

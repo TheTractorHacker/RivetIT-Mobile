@@ -186,8 +186,14 @@ data class ProjectTask(
     val labels: List<TaskLabel>? = null,
     @SerializedName("parent_id") val parentId: Int? = null,
     val assignees: List<TaskAssignee>? = null,
-    val checklist: TaskChecklistProgress? = null
+    val checklist: TaskChecklistProgress? = null,
+    // DB 2.6.209 (RivetIT 26.10.80): one-off reminder and repeat rule. Both absent on older servers.
+    @SerializedName("reminder_at") val reminderAt: String? = null,
+    @SerializedName("reminder_sent_at") val reminderSentAt: String? = null,
+    val repeat: TaskRepeat? = null
 )
+
+data class TaskRepeat(val interval: Int?, val unit: String?)
 
 data class TaskLabel(val id: Int, val name: String, val color: String?)
 data class TaskAssignee(val id: Int, val name: String, val primary: Boolean?)
