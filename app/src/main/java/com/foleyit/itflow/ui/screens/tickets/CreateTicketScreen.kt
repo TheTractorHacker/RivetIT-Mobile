@@ -551,6 +551,7 @@ fun CreateTicketScreen(navController: NavController, presetAssetId: Int = 0) {
                         SectionLabel("Contact")
                         Surface(
                             onClick = { contactSearch = ""; showContactPicker = true },
+                            enabled = selectedClientId != null,
                             modifier = Modifier.fillMaxWidth(),
                             shape = MaterialTheme.shapes.medium,
                             color = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -559,7 +560,7 @@ fun CreateTicketScreen(navController: NavController, presetAssetId: Int = 0) {
                                 Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.outline)
                                 Spacer(Modifier.width(12.dp))
                                 Text(
-                                    selectedContactName.ifBlank { if (selectedClientId != null) "Primary contact (tap to search)" else "Search contacts (optional)" },
+                                    selectedContactName.ifBlank { if (selectedClientId != null) "Primary contact (tap to search)" else "Choose a department first" },
                                     color = if (selectedContactName.isBlank()) MaterialTheme.colorScheme.outline
                                             else MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.weight(1f)
