@@ -74,3 +74,20 @@ ios/
   project.yml            XcodeGen definition of the app target
   App/                   SwiftUI app: Core/ (session, loaders), Design/, Navigation/, Screens/
 ```
+
+## Signed builds for App Store Connect / TestFlight
+
+CI always builds an unsigned `.ipa` (not installable on a device). The `signed` job in `.github/workflows/ios.yml` also builds a signed App Store `.ipa`, but only when these repository secrets exist (otherwise it skips itself):
+
+| Secret | What it is |
+|---|---|
+| `APPLE_TEAM_ID` | Your 10-character Team ID (Apple Developer > Membership) |
+| `ASC_KEY_ID` | App Store Connect API key ID (Users and Access > Integrations > Keys) |
+| `ASC_ISSUER_ID` | The Issuer ID shown on that same page |
+| `ASC_KEY_P8_BASE64` | The downloaded `AuthKey_XXXX.p8`, base64-encoded (`base64 -w0 AuthKey_XXXX.p8`) |
+
+Create the key with the App Manager (or Admin) role. Xcode uses it to create and fetch the distribution certificate and provisioning profile (`-allowProvisioningUpdates`), so no `.p12` or profile is stored. Before the first upload, register the app in App Store Connect with bundle ID `com.foleyit.itflow.ios`.
+
+When it runs: on every `v*` / `ios-v*` tag and on manual runs. The signed `.ipa` is attached to the release. It is uploaded to TestFlight only for `ios-v*` tags or a manual run with "upload" ticked. The build number is the workflow run number, so it always increases.
+
+`ios/App/PrivacyInfo.xcprivacy` is the privacy manifest App Store Connect requires (UserDefaults, reason CA92.1; no tracking). The App Privacy answers in App Store Connect are yours to give.
