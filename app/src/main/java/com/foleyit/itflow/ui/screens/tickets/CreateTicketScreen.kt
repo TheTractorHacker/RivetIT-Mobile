@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CreateTicketScreen(navController: NavController, presetAssetId: Int = 0) {
+fun CreateTicketScreen(navController: NavController, presetAssetId: Int = 0, presetClientId: Int = 0) {
     var subject by rememberSaveable { mutableStateOf("") }
     var details by rememberSaveable { mutableStateOf("") }
     var priority by rememberSaveable { mutableStateOf("low") }
@@ -102,6 +102,17 @@ fun CreateTicketScreen(navController: NavController, presetAssetId: Int = 0) {
         contacts = try {
             Result.success(ApiClient.service().getContacts(clientId = selectedClientId, search = contactSearch.trim()))
         } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
+    }
+
+    // Opened from a department ("Create ticket" on the department screen): fill in the department.
+    LaunchedEffect(presetClientId) {
+        if (presetClientId <= 0 || selectedClientId != null) return@LaunchedEffect
+        try {
+            val c = ApiClient.service().getClient(presetClientId)
+            selectedClientId = c.id; selectedClientName = c.name
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            error = "Could not load the department: ${userMessage(e)}"
+        }
     }
 
     // Opened from an asset ("Create ticket" on the asset screen): fill in the asset and its department.
