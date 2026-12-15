@@ -348,6 +348,9 @@ fun MainScreen(
                 OuttakeSignScreen(it.arguments?.getString("id")?.toIntOrNull() ?: 0, navController)
             }
             composable(Screen.CreateTicket.route) { CreateTicketScreen(navController) }
+            composable(Screen.CreateTicketForClient.route) {
+                CreateTicketScreen(navController, presetClientId = it.arguments?.getString("id")?.toIntOrNull() ?: 0)
+            }
             composable(Screen.CreateTicketForAsset.route) {
                 CreateTicketScreen(navController, presetAssetId = it.arguments?.getString("id")?.toIntOrNull() ?: 0)
             }

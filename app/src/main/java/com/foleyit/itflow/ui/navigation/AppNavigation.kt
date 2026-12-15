@@ -32,6 +32,7 @@ sealed class Screen(val route: String) {
     object FillWorksheet : Screen("worksheets/{id}/fill") { fun go(id: Int) = "worksheets/$id/fill" }
     object OuttakeSign   : Screen("outtakes/{id}/sign")   { fun go(id: Int) = "outtakes/$id/sign" }
     object CreateTicket  : Screen("tickets/create")
+    object CreateTicketForClient : Screen("tickets/create/client/{id}") { fun go(clientId: Int) = "tickets/create/client/$clientId" }
     object CreateTicketForAsset : Screen("tickets/create/asset/{id}") { fun go(assetId: Int) = "tickets/create/asset/$assetId" }
     object Search        : Screen("search")
     object TimeReport    : Screen("reports/time")

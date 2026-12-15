@@ -53,6 +53,11 @@ fun ClientDetailScreen(id: Int, navController: NavController) {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
                     }
+                },
+                actions = {
+                    if (clientState?.getOrNull() != null) {
+                        TextButton(onClick = { navController.navigate(Screen.CreateTicketForClient.go(id)) }) { Text("Create ticket") }
+                    }
                 }
             )
         }

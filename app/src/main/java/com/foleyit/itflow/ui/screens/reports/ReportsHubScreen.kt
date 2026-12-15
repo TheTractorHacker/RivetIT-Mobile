@@ -38,7 +38,6 @@ private val OPERATIONS_REPORTS = listOf(
 )
 
 private val SUPPORT_OPERATIONS_REPORTS = listOf(
-    ReportEntry("Customer Satisfaction", "CSAT ratings, trend, feedback", Icons.Outlined.SentimentSatisfied, Screen.CsatReport.route),
     ReportEntry("RMM Health", "Alert volume, MTTA/MTTR, noisiest assets", Icons.Outlined.Warning, Screen.RmmHealthReport.route),
     ReportEntry("Service Desk", "Volume, backlog aging, SLA compliance", Icons.Outlined.SupportAgent, Screen.ServiceDeskReport.route),
     ReportEntry("Technician Utilization", "Billable vs. non-billable, capacity", Icons.Outlined.Groups, Screen.TechUtilizationReport.route),
