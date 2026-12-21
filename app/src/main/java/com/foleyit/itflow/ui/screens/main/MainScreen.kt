@@ -131,6 +131,9 @@ fun MainScreen(
 
     fun closeDrawerAndNavigate(route: String) {
         scope.launch { drawerState.close() }
+        // Home is the start destination. Navigating to it with save/restore would bring back whatever was
+        // stacked on it (Projects, Alerts, Notifications), so pop down to it instead.
+        if (route == Screen.Dashboard.route && navController.popBackStack(route, inclusive = false)) return
         navController.navigate(route) {
             launchSingleTop = true
             if (route in BOTTOM_NAV_ROUTES) {
@@ -158,6 +161,7 @@ fun MainScreen(
     val isRootScreen = currentRoute in ROOT_ROUTES
 
     fun navigateToTab(route: String) {
+        if (route == Screen.Dashboard.route && navController.popBackStack(route, inclusive = false)) return
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
@@ -227,7 +231,7 @@ fun MainScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             BrandMark(size = 28.dp)
                             Spacer(Modifier.width(10.dp))
-                            Text(com.foleyit.itflow.ui.branding.LocalCompanyBranding.current.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(com.foleyit.itflow.ui.branding.LocalCompanyBranding.current.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     },
                     actions = {

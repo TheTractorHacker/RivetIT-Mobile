@@ -124,7 +124,7 @@ fun TicketsScreen(navController: NavController) {
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it; list.onSearchChanged(it) },
-                modifier = Modifier.weight(1f).widthIn(min = 140.dp).heightIn(min = 48.dp),
+                modifier = Modifier.width(140.dp).weight(1f).heightIn(min = 48.dp),
                 placeholder = { Text(if (largeText) "Search" else "Search tickets…", style = MaterialTheme.typography.bodyMedium) },
                 leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)) },
                 trailingIcon = {
@@ -447,15 +447,17 @@ fun TicketCard(ticket: TicketSummary, onClick: () -> Unit) {
                     maxLines = 2)
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Business, null,
-                        modifier = Modifier.size(13.dp),
-                        tint = MaterialTheme.colorScheme.outline)
-                    Spacer(Modifier.width(4.dp))
-                    Text(ticket.client ?: "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline)
-                    ticket.dueAt?.let { due ->
+                    if (!ticket.client.isNullOrBlank()) {
+                        Icon(Icons.Outlined.Business, null,
+                            modifier = Modifier.size(13.dp),
+                            tint = MaterialTheme.colorScheme.outline)
+                        Spacer(Modifier.width(4.dp))
+                        Text(ticket.client ?: "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline)
                         Spacer(Modifier.width(8.dp))
+                    }
+                    ticket.dueAt?.let { due ->
                         Icon(Icons.Outlined.Schedule, null,
                             modifier = Modifier.size(13.dp),
                             tint = MaterialTheme.colorScheme.outline)

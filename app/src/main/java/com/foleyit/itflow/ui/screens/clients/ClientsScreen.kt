@@ -30,9 +30,10 @@ fun ClientsScreen(navController: NavController) {
         OutlinedTextField(
             value = search,
             onValueChange = { search = it; list.onSearchChanged(it) },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            placeholder = { Text("Search departments…") },
-            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).heightIn(min = 48.dp),
+            placeholder = { Text("Search departments…", style = MaterialTheme.typography.bodyMedium) },
+            leadingIcon = { Icon(Icons.Outlined.Search, null, Modifier.size(18.dp)) },
+            textStyle = MaterialTheme.typography.bodyMedium,
             trailingIcon = {
                 if (search.isNotEmpty()) IconButton(onClick = { search = ""; list.onSearchChanged("") }) { Icon(Icons.Outlined.Clear, "Clear search") }
             },
