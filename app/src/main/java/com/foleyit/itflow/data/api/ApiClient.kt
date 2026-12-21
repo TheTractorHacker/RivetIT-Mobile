@@ -56,6 +56,9 @@ object ApiClient {
 
     private fun clearCachedResponses() {
         try { _httpCache?.evictAll() } catch (_: Exception) { /* A failed eviction must not block sign-out. */ }
+        // In-memory feature lists/badges belong to the previous session too.
+        runCatching { com.foleyit.itflow.data.repo.FeatureCache.shared.clear() }
+        runCatching { com.foleyit.itflow.data.repo.FeatureBadges.shared.clear() }
     }
 
     /** Drop ticket GETs after creating a ticket so returning to the list shows it immediately. */
