@@ -54,8 +54,13 @@ object ApiClient {
     // never leaks the previous user's cached profile/module flags.
     suspend fun profile(): UserProfile = _cachedProfile ?: service().getProfile().also { _cachedProfile = it }
 
+    private val SLOW_POSTS = setOf("service_catalog", "approvals", "workflow_tasks")
+
     private fun clearCachedResponses() {
         try { _httpCache?.evictAll() } catch (_: Exception) { /* A failed eviction must not block sign-out. */ }
+        // In-memory feature lists/badges belong to the previous session too.
+        runCatching { com.foleyit.itflow.data.repo.FeatureCache.shared.clear() }
+        runCatching { com.foleyit.itflow.data.repo.FeatureBadges.shared.clear() }
     }
 
     /** Drop ticket GETs after creating a ticket so returning to the list shows it immediately. */
@@ -93,6 +98,10 @@ object ApiClient {
                 if (chain.request().body is okhttp3.MultipartBody)
                     chain.withWriteTimeout(120, TimeUnit.SECONDS).withReadTimeout(300, TimeUnit.SECONDS)
                         .proceed(chain.request())
+                // Submitting a request or deciding an approval makes the server create tickets and send
+                // notices before it answers, which can outlast the normal timeout.
+                else if (chain.request().method == "POST" && chain.request().url.pathSegments.last() in SLOW_POSTS)
+                    chain.withReadTimeout(60, TimeUnit.SECONDS).proceed(chain.request())
                 else chain.proceed(chain.request())
             }
             // Offline cache (10 MB)

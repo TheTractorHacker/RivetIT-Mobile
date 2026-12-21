@@ -1,6 +1,9 @@
 package com.foleyit.itflow.data.api
 
+import com.google.gson.JsonObject
 import okhttp3.MultipartBody
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import retrofit2.http.*
 
 interface ApiService {
@@ -382,6 +385,30 @@ interface ApiService {
 
     @POST("alerts")
     suspend fun actOnAlert(@Body body: AlertActionRequest)
+
+    // ── Approvals, service requests, workflow tasks ──────────────────────────────
+    // Responses are read as raw JSON and mapped by FeatureParsers, which tolerates nulls and unknown keys.
+    // Personal or per-user data is requested with no-store so it is never written to the disk cache.
+
+    @GET("approvals")
+    @Headers("Cache-Control: no-store")
+    suspend fun getApprovals(): JsonObject
+
+    @POST("approvals")
+    suspend fun decideApproval(@Body body: JsonObject): JsonObject
+
+    @GET("service_catalog")
+    suspend fun getServiceCatalog(): JsonObject
+
+    @POST("service_catalog")
+    suspend fun submitCatalogRequest(@Body body: JsonObject): JsonObject
+
+    @GET("workflow_tasks")
+    @Headers("Cache-Control: no-store")
+    suspend fun getWorkflowTasks(@Query("scope") scope: String = "mine"): JsonObject
+
+    @POST("workflow_tasks")
+    suspend fun actOnWorkflowTask(@Body body: JsonObject): JsonObject
 }
 
 // Extension helpers
