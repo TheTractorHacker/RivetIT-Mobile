@@ -390,24 +390,24 @@ interface ApiService {
     // Responses are read as raw JSON and mapped by FeatureParsers, which tolerates nulls and unknown keys.
     // Personal or per-user data is requested with no-store so it is never written to the disk cache.
 
-    @GET("approvals.php")
+    @GET("approvals")
     @Headers("Cache-Control: no-store")
     suspend fun getApprovals(): JsonObject
 
-    @POST("approvals.php")
+    @POST("approvals")
     suspend fun decideApproval(@Body body: JsonObject): JsonObject
 
-    @GET("service_catalog.php")
+    @GET("service_catalog")
     suspend fun getServiceCatalog(): JsonObject
 
-    @POST("service_catalog.php")
+    @POST("service_catalog")
     suspend fun submitCatalogRequest(@Body body: JsonObject): JsonObject
 
-    @GET("workflow_tasks.php")
+    @GET("workflow_tasks")
     @Headers("Cache-Control: no-store")
     suspend fun getWorkflowTasks(@Query("scope") scope: String = "mine"): JsonObject
 
-    @POST("workflow_tasks.php")
+    @POST("workflow_tasks")
     suspend fun actOnWorkflowTask(@Body body: JsonObject): JsonObject
 }
 

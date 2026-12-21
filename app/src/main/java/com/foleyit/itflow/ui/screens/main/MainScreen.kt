@@ -96,7 +96,7 @@ fun MainScreen(
     var userName by remember { mutableStateOf("") }
     var userEmail by remember { mutableStateOf("") }
     var hasUnreadNotifications by remember { mutableStateOf(false) }
-    var capabilities by remember { mutableStateOf(com.foleyit.itflow.data.Capabilities.Unrestricted) }
+    var loginCapabilities by remember { mutableStateOf(com.foleyit.itflow.data.Capabilities.Unrestricted) }
 
     val themeMode by prefs.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
     val isDarkMode = when (themeMode) {
@@ -125,7 +125,7 @@ fun MainScreen(
         userName = prefs.userName.first() ?: ""
         userEmail = prefs.userEmail.first() ?: ""
         try {
-            ApiClient.profile().let { capabilities = com.foleyit.itflow.data.Capabilities(it.isAdmin, it.permissions, it.limited) }
+            ApiClient.profile().let { loginCapabilities = com.foleyit.itflow.data.Capabilities(it.isAdmin, it.permissions, it.limited) }
         } catch (_: Exception) {
             // Keep the permissive default; the server still enforces permissions.
         }
@@ -139,18 +139,27 @@ fun MainScreen(
     val badges = com.foleyit.itflow.data.repo.FeatureBadges.shared
     val approvalsCount by badges.approvals.collectAsState()
     val overdueTasks by badges.overdueTasks.collectAsState()
+    val missingFeatures by badges.missing.collectAsState()
+    val capabilities = loginCapabilities.copy(missing = missingFeatures)
 
     // Keep the Approvals / My tasks badges current: when the profile is known and each time the app returns to the
     // foreground. Failures leave the last counts (the badge is a hint, the screens show the real state).
-    LifecycleResumeEffect(capabilities) {
+    LifecycleResumeEffect(loginCapabilities) {
+        // Probe with the login's own rights, so a feature hidden for an old server comes back after an update.
         val job = scope.launch {
-            if (capabilities.canUseApprovals()) {
+            if (loginCapabilities.canUseApprovals()) {
                 runCatching { com.foleyit.itflow.data.repo.ApiApprovalsRepository().list() }
                     .onSuccess { com.foleyit.itflow.data.repo.FeatureCache.shared.approvals = it; badges.setApprovals(it.total) }
+                    .also { badges.probed(com.foleyit.itflow.data.Capabilities.Feature.APPROVALS, it.exceptionOrNull()) }
             }
-            if (capabilities.canUseTasks()) {
+            if (loginCapabilities.canRequest()) {
+                runCatching { com.foleyit.itflow.data.repo.ApiCatalogRepository().load() }
+                    .also { badges.probed(com.foleyit.itflow.data.Capabilities.Feature.REQUESTS, it.exceptionOrNull()) }
+            }
+            if (loginCapabilities.canUseTasks()) {
                 runCatching { com.foleyit.itflow.data.repo.ApiTasksRepository().list() }
                     .onSuccess { com.foleyit.itflow.data.repo.FeatureCache.shared.tasks = it; badges.setOverdueTasks(it.overdue) }
+                    .also { badges.probed(com.foleyit.itflow.data.Capabilities.Feature.TASKS, it.exceptionOrNull()) }
             }
         }
         onPauseOrDispose { job.cancel() }
