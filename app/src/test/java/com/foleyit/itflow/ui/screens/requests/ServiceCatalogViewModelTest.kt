@@ -21,9 +21,11 @@ class ServiceCatalogViewModelTest {
     private class FakeRepo : CatalogRepository {
         var loadResult: () -> CatalogResult = { CatalogResult(emptyList(), emptyList(), emptyList()) }
         var submitResult: suspend () -> SubmitResult = { SubmitResult(1, RequestStatus.CREATED) }
+        val ids = mutableListOf<String>()
         val submitted = mutableListOf<Triple<Int, Map<String, String>, Int?>>()
         override suspend fun load() = loadResult()
-        override suspend fun submit(itemId: Int, answers: Map<String, String>, clientId: Int?): SubmitResult {
+        override suspend fun submit(itemId: Int, answers: Map<String, String>, clientId: Int?, requestId: String): SubmitResult {
+            ids += requestId
             submitted += Triple(itemId, answers, clientId); return submitResult()
         }
     }
@@ -36,7 +38,10 @@ class ServiceCatalogViewModelTest {
         )
     )
 
-    private fun vm(repo: FakeRepo, cache: FeatureCache = FeatureCache()) = ServiceCatalogViewModel(repo, cache)
+    private fun vm(repo: FakeRepo, cache: FeatureCache = FeatureCache()): ServiceCatalogViewModel {
+        var n = 0
+        return ServiceCatalogViewModel(repo, cache, newRequestId = { "id-${++n}-xxxxxxxx" }, pause = {})
+    }
 
     @Test fun `loading, empty, error and cached`() {
         val repo = FakeRepo()
@@ -165,5 +170,46 @@ class ServiceCatalogViewModelTest {
         v.open(device); v.setAnswer("kind", "Phone")
         v.submit()
         assertFalse(v.state.value.unconfirmed); assertNotNull(v.state.value.submitError)
+    }
+
+    @Test fun `retries keep one id and a new form gets a new one`() {
+        val repo = FakeRepo().apply { submitResult = { throw httpError(504) } }
+        val v = vm(repo)
+        v.open(device); v.setAnswer("kind", "Phone")
+        v.submit(); v.resend()
+        v.backToCatalog(); v.open(device); v.setAnswer("kind", "Phone"); v.submit()
+        assertEquals(listOf("id-1-xxxxxxxx", "id-1-xxxxxxxx", "id-2-xxxxxxxx"), repo.ids)
+    }
+
+    @Test fun `409 retries with the same id until the first send finishes`() {
+        var calls = 0
+        val repo = FakeRepo().apply { submitResult = { if (++calls < 3) throw httpError(409) else SubmitResult(9, RequestStatus.CREATED) } }
+        val v = vm(repo)
+        v.open(device); v.setAnswer("kind", "Phone"); v.submit()
+        assertEquals(1, repo.ids.distinct().size); assertEquals(3, repo.ids.size)
+        assertTrue(v.state.value.stage is RequestStage.Done)
+    }
+
+    @Test fun `a 409 that never clears is treated as unclear`() {
+        val repo = FakeRepo().apply { submitResult = { throw httpError(409) } }
+        val v = vm(repo)
+        v.open(device); v.setAnswer("kind", "Phone"); v.submit()
+        assertEquals(4, repo.ids.size); assertTrue(v.state.value.unconfirmed)
+    }
+
+    @Test fun `422 after editing an unclear send asks before using a new id`() {
+        val repo = FakeRepo().apply { submitResult = { throw IOException("lost") } }
+        val v = vm(repo)
+        v.open(device); v.setAnswer("kind", "Phone"); v.submit()
+        v.setAnswer("note", "edited")
+        repo.submitResult = { throw httpError(422) }
+        v.resend()
+        assertTrue(v.state.value.changedAfterSend)
+        v.submit()
+        assertEquals(2, repo.ids.size)
+        repo.submitResult = { SubmitResult(3, RequestStatus.CREATED) }
+        v.sendAsNew()
+        assertEquals("id-2-xxxxxxxx", repo.ids.last())
+        assertTrue(v.state.value.stage is RequestStage.Done)
     }
 }

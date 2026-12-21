@@ -18,7 +18,8 @@ interface ApprovalsRepository {
 
 interface CatalogRepository {
     suspend fun load(): CatalogResult
-    suspend fun submit(itemId: Int, answers: Map<String, String>, clientId: Int?): SubmitResult
+    /** [requestId] lets the server recognise a repeat of the same request. Older servers ignore it. */
+    suspend fun submit(itemId: Int, answers: Map<String, String>, clientId: Int?, requestId: String): SubmitResult
 }
 
 interface TasksRepository {
@@ -44,9 +45,10 @@ class ApiApprovalsRepository : ApprovalsRepository {
 class ApiCatalogRepository : CatalogRepository {
     override suspend fun load() = FeatureParsers.catalog(ApiClient.service().getServiceCatalog())
 
-    override suspend fun submit(itemId: Int, answers: Map<String, String>, clientId: Int?): SubmitResult {
+    override suspend fun submit(itemId: Int, answers: Map<String, String>, clientId: Int?, requestId: String): SubmitResult {
         val body = JsonObject().apply {
             addProperty("catalog_item_id", itemId)
+            addProperty("request_id", requestId)
             add("answers", JsonObject().also { o -> answers.forEach { (k, v) -> o.addProperty(k, v) } })
             if (clientId != null) addProperty("client_id", clientId) else add("client_id", com.google.gson.JsonNull.INSTANCE)
         }

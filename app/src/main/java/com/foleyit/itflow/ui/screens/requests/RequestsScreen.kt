@@ -238,9 +238,9 @@ private fun FormStage(item: CatalogItem, ui: RequestUiState, vm: ServiceCatalogV
             if (ui.errors.isNotEmpty()) {
                 Text(stringResource(R.string.requests_fix_errors), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            if (ui.unconfirmed) {
+            if (ui.unconfirmed || ui.changedAfterSend) {
                 Text(
-                    stringResource(R.string.requests_submit_uncertain),
+                    stringResource(if (ui.changedAfterSend) R.string.requests_changed_after_send else R.string.requests_submit_uncertain),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
                 )
                 Button(
@@ -253,8 +253,11 @@ private fun FormStage(item: CatalogItem, ui: RequestUiState, vm: ServiceCatalogV
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.requests_check_tickets)) }
-                TextButton(onClick = vm::resend, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.requests_send_again))
+                TextButton(
+                    onClick = if (ui.changedAfterSend) vm::sendAsNew else vm::resend,
+                    enabled = !ui.submitting, modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(if (ui.changedAfterSend) R.string.requests_send_as_new else R.string.requests_send_again))
                 }
             } else {
                 ui.submitError?.let { e ->

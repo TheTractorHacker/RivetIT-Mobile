@@ -78,6 +78,8 @@
     <string name="requests_fix_errors">Check the highlighted fields</string>
     <string name="requests_submit_failed">Could not submit: %1$s</string>
     <string name="requests_submit_uncertain">This may have gone through. Check your tickets before sending it again.</string>
+    <string name="requests_changed_after_send">You changed the answers, and the earlier version may already be a ticket. Sending this creates a second request.</string>
+    <string name="requests_send_as_new">Send as a new request</string>
     <string name="requests_check_tickets">Check my tickets</string>
     <string name="requests_send_again">I checked, send it again</string>
     <string name="approvals_unconfirmed">That may have gone through. The list has been refreshed, so check it before trying again.</string>
