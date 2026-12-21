@@ -77,7 +77,11 @@
     <string name="requests_err_choice">Choose one of the options</string>
     <string name="requests_fix_errors">Check the highlighted fields</string>
     <string name="requests_submit_failed">Could not submit: %1$s</string>
-    <string name="requests_submit_uncertain">Could not confirm the request was sent. Check your tickets before trying again. %1$s</string>
+    <string name="requests_submit_uncertain">This may have gone through. Check your tickets before sending it again.</string>
+    <string name="requests_check_tickets">Check my tickets</string>
+    <string name="requests_send_again">I checked, send it again</string>
+    <string name="approvals_unconfirmed">That may have gone through. The list has been refreshed, so check it before trying again.</string>
+    <string name="tasks_unconfirmed">That may have gone through. The list has been refreshed, so check it before trying again.</string>
     <string name="requests_created">Request created</string>
     <string name="requests_created_body">Your request was submitted and a ticket was opened.</string>
     <string name="requests_pending">Waiting for approval</string>

@@ -146,4 +146,17 @@ class TasksTest {
         v.complete(task(1))
         assertEquals(TaskEvent.Changed, v.events.first())
     }
+
+    @Test fun `an unclear completion refreshes the list instead of reporting a failure`() = runTest {
+        var lists = 0
+        val repo = FakeRepo().apply {
+            actResult = { throw java.net.SocketTimeoutException() }
+            listResult = { lists++; TasksResult(emptyList(), 0, 0) }
+        }
+        val v = vm(repo)
+        val before = lists
+        v.complete(task(1))
+        assertEquals(TaskEvent.Unconfirmed, v.events.first())
+        assertEquals(before + 1, lists)
+    }
 }

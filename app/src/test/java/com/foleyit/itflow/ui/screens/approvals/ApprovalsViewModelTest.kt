@@ -165,4 +165,16 @@ class ApprovalsViewModelTest {
         assertEquals("catalog_request:3", ApprovalsLogic.key("catalog_request", 3))
         assertNull(ApprovalsLogic.key(null, 3)); assertNull(ApprovalsLogic.key("x", 0))
     }
+
+    @Test fun `an unclear decision refreshes the list instead of reporting a failure`() = runTest {
+        val repo = FakeRepo()
+        repo.listResult = { ApprovalsResult(listOf(approval(id = 1)), 1) }
+        repo.decideResult = { throw httpError(504) }
+        val v = vm(repo)
+        val before = repo.listCalls
+        v.decide(approval(id = 1), true, "")
+        assertEquals(ApprovalEvent.Unconfirmed, v.events.first())
+        assertEquals(before + 1, repo.listCalls)
+        assertTrue(v.state.value.deciding.isEmpty())
+    }
 }

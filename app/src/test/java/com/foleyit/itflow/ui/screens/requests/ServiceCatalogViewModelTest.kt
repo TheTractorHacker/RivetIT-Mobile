@@ -143,4 +143,27 @@ class ServiceCatalogViewModelTest {
         v.backToCatalog()
         assertEquals(RequestStage.Catalog, v.state.value.stage); assertTrue(v.state.value.answers.isEmpty())
     }
+
+    @Test fun `an unclear outcome blocks a plain resubmit until the user chooses to send again`() {
+        for (failure in listOf<Throwable>(java.net.SocketTimeoutException(), IOException("lost"), httpError(502), httpError(504))) {
+            val repo = FakeRepo().apply { submitResult = { throw failure } }
+            val v = vm(repo)
+            v.open(device); v.setAnswer("kind", "Phone")
+            v.submit()
+            assertTrue(v.state.value.unconfirmed)
+            v.setAnswer("note", "edited"); v.submit()
+            assertEquals(1, repo.submitted.size)
+            assertTrue(v.state.value.unconfirmed)
+            v.resend()
+            assertEquals(2, repo.submitted.size)
+        }
+    }
+
+    @Test fun `a refusal keeps the normal error`() {
+        val repo = FakeRepo().apply { submitResult = { throw httpError(403) } }
+        val v = vm(repo)
+        v.open(device); v.setAnswer("kind", "Phone")
+        v.submit()
+        assertFalse(v.state.value.unconfirmed); assertNotNull(v.state.value.submitError)
+    }
 }

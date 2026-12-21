@@ -49,6 +49,7 @@ fun TasksScreen(navController: NavController) {
     val completedText = stringResource(R.string.tasks_completed)
     val skippedText = stringResource(R.string.tasks_skipped)
     val changedText = stringResource(R.string.tasks_changed)
+    val unconfirmed = stringResource(R.string.tasks_unconfirmed)
     val failedFmt = stringResource(R.string.tasks_action_failed_msg)
 
     LaunchedEffect(vm) {
@@ -58,6 +59,7 @@ fun TasksScreen(navController: NavController) {
                 is TaskEvent.Skipped -> { haptic.performHapticFeedback(HapticFeedbackType.Confirm); skipTarget = null; snackbar.showSnackbar(skippedText) }
                 is TaskEvent.Failed -> snackbar.showSnackbar(failedFmt.format(userMessage(e.error)))
                 TaskEvent.ReasonRequired -> reasonError = true
+                TaskEvent.Unconfirmed -> { skipTarget = null; snackbar.showSnackbar(unconfirmed) }
                 TaskEvent.Changed -> { skipTarget = null; snackbar.showSnackbar(changedText) }
             }
         }
