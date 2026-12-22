@@ -475,7 +475,9 @@ data class FieldResponse(
 data class UpdateProfileRequest(
     val name: String, val email: String,
     @com.google.gson.annotations.SerializedName("current_password") val currentPassword: String = "",
-    @com.google.gson.annotations.SerializedName("new_password") val newPassword: String = ""
+    @com.google.gson.annotations.SerializedName("new_password") val newPassword: String = "",
+    /** TOTP or recovery code; the server asks for it when the account has MFA. Null is left out. */
+    @com.google.gson.annotations.SerializedName("totp_code") val totpCode: String? = null
 )
 
 data class FcmTokenRequest(
