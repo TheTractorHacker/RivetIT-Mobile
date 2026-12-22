@@ -1,10 +1,10 @@
 package com.foleyit.itflow.ui.util
 
+import com.foleyit.itflow.data.api.ApiErrorBody
 import com.google.gson.Gson
 import retrofit2.HttpException
 import java.io.IOException
 
-private data class ApiErrorBody(val error: String?)
 private val gson = Gson()
 
 /**
