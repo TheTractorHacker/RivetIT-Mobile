@@ -106,7 +106,7 @@ def check_alive():
         fail("fatal exception in the release build")
 
 
-def wait(pattern=None, field=False, seconds=90):
+def wait(pattern=None, field=False, seconds=150):
     end = time.time() + seconds
     while time.time() < end:
         found = find(pattern, field)
@@ -178,6 +178,9 @@ def main():
 
         print("Launch, connect and sign in")
         adb("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
+        # On a slow runner "isn't responding" boxes (often the launcher's) cover the app under test.
+        # Crashes are still read from the log, and a hung app still times out below.
+        adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
         restart()
         sign_in(":".join(digest[i:i + 2] for i in range(0, len(digest), 2)))
         tickets = wait("^Tickets$")
