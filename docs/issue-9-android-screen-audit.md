@@ -102,25 +102,6 @@ First pass against a live fictional backend (a Summit Ridge demo server running 
 
 **Still not covered:** a mid-range physical device for performance, an actual TalkBack session (TalkBack starts on the emulator but the image has no speech data, so its announcements cannot be captured headlessly; the unlabeled-control check above is static), attachment upload (no UI exists), push notification delivery, and the landscape layouts of every route. This issue should stay open for those.
 
-## Project tasks pass (2026-11-01, branch beta-i9, unreleased)
-
-RivetIT 26.10.80 added priority, labels, colour, description, subtasks, checklists, comments and a PATCH route to `api/v1/tasks`. `projects/{id}` now shows them. Screenshots are in [qa/issue-9/tasks](qa/issue-9/tasks/).
-
-- Task cards: colour accent, priority chip, label chips, checklist progress, wrapped long titles; tasks grouped by To Do / In Progress / Blocked / Done; subtasks (`parent_id`) are not shown as board cards. Empty-tasks state added; the progress bar animates.
-- Press-and-hold drag: a long press picks the card up (haptic, lift and tint), a "Drop on a status" strip appears, and releasing over a chip sends `PATCH /tasks/{id}` with the new status. The same moves are TalkBack custom actions ("Move to ...") and status chips in the detail sheet.
-- Task detail sheet (tap a card): status chips, description, assignees, checklist (toggle and add), subtasks (list and add), comments (list and add). Each section has its own loading / empty / error-with-Retry state; HTTP 409 from a server whose database update has not run reads as "not available until the server finishes its database update". Errors show inside the sheet because the screen's snackbar sits behind the sheet scrim.
-- Motion uses the existing Compose tween/spring specs, so the system animation scale (0x = off) applies; no new infinite animations.
-
-Verified on a Pixel-class AVD (1080x2400, Android 36) against a throwaway mock API with fictional data (HTTPS, self-signed certificate): list rendering light and dark, drag pickup, hover highlight and drop (the mock saw `PATCH /tasks/1` and the card moved to Blocked), checklist toggle (mock saw the PATCH; card count went 2/4 to 3/4), and the network-failure states with the mock stopped. Not verified: a real RivetIT server, older servers that omit the new fields (covered only by unit tests), tablet and landscape layouts for this screen, TalkBack announcements, create/edit/delete of tasks and labels (no UI; the API supports it), attachments, and a mid-range device.
-
-## Task reminders pass (2026-11-02, branch beta-i9, unreleased)
-
-RivetIT 26.10.80 (DB 2.6.209) added `reminder_at`, `reminder_sent_at` and `repeat` to `api/v1/tasks`. The app now reads them (all nullable, so older servers still work): task cards show "Reminder set" and "Every N units"; the task detail sheet has a "Reminder and repeat" card (hidden when neither is set) with a Clear action that sends `PATCH /tasks/{id}` with `reminder_at: ""` (the server treats an empty string as null). Setting a reminder or repeat rule from the phone is not built (needs date/time pickers); it can only be viewed and cleared. New unit test cases in `TaskModelTest` cover repeat text, blank reminders and the delivered state. `testDebugUnitTest`, `lintDebug` and `assembleDebug` pass.
-
-Verified on the Pixel-class AVD (Android 36, 1080x2400, light mode) against a throwaway HTTPS mock with fictional data: the project board showed the reminder and repeat meta on a card and rendered an old-server task with none of the new fields without crashing ([board](qa/issue-9/tasks/project-tasks-reminder-light-phone.png), [sheet](qa/issue-9/tasks/task-sheet-reminder-light-phone.png)); Clear sent one PATCH and the reminder row disappeared ([after](qa/issue-9/tasks/task-sheet-reminder-cleared-light-phone.png)). The empty dashboard queue state also rendered. The section was renamed after these captures (it read "Reminder"); that label change was built and unit/lint-checked but not re-captured.
-
-Not done: the app has no screens for the employee portal or for service-catalog requests/table questions (no catalog or approvals code exists in the client), so those 26.10.80/81 API features were not added; they need new screens, not polish. Dark mode, tablet, TalkBack and reduced-motion for the new card were not tested; the card reuses existing animateContentSize/tween specs and adds no infinite animations. Dashboard and project routes were run against a mock only. Side effect: QA emulator app data for `com.foleyit.itflow.internal.beta` was cleared and the unrelated `com.foleyit.itflow.beta` package was uninstalled by mistake while clearing a version conflict.
-
 ## Sheets and dialogs
 
 These are code inventory entries, not visual verification. Names/roles should be checked on a device in light and dark modes.
