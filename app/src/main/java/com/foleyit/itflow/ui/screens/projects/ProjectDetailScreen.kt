@@ -1,6 +1,19 @@
 package com.foleyit.itflow.ui.screens.projects
 
+import androidx.compose.ui.res.stringResource
+import com.foleyit.itflow.data.repo.outcomeUnclear
+import com.foleyit.itflow.R
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.ui.geometry.Offset
+import com.foleyit.itflow.ui.components.EmptyScreen
+import com.foleyit.itflow.ui.theme.Motion
 import com.foleyit.itflow.ui.util.userMessage
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -80,6 +93,45 @@ fun ProjectDetailScreen(id: Int, navController: NavController) {
         }
     }
 
+    // Press-and-hold drag: which task is held, where the finger is, and the measured drop chips.
+    var dragId by remember { mutableStateOf<Int?>(null) }
+    var dragPoint by remember { mutableStateOf<Offset?>(null) }
+    val chipBounds = remember { mutableMapOf<String, FloatArray>() }
+    var sheetTaskId by remember { mutableStateOf<Int?>(null) }
+
+    val unconfirmed = stringResource(R.string.tasks_unconfirmed)
+    val unrefreshed = stringResource(R.string.tasks_unconfirmed_offline)
+
+    fun replaceTask(updated: ProjectTask) {
+        state?.getOrNull()?.let { p ->
+            state = Result.success(p.copy(tasks = p.tasks.map { if (it.id == updated.id) updated else it }))
+        }
+    }
+
+    fun moveTask(task: ProjectTask, status: String) {
+        if (status == task.boardStatus()) return
+        val key = "t${task.id}"
+        if (key in pending) return
+        pending = pending + key
+        scope.launch {
+            val message = runCatching { ApiClient.service().updateTask(task.id, mapOf("status" to status)) }.fold(
+                onSuccess = { replaceTask(it); "Moved to $status" },
+                onFailure = {
+                    if (outcomeUnclear(it)) {
+                        // Reload without blanking the screen, so the board shows where the task really is.
+                        runCatching { ApiClient.service().getProject(id) }.fold(
+                            onSuccess = { p -> state = Result.success(p); unconfirmed },
+                            onFailure = { unrefreshed },
+                        )
+                    } else "Couldn't move task: ${userMessage(it)}"
+                },
+            )
+            // Before the snackbar, which suspends until it is dismissed.
+            pending = pending - key
+            snackbar.showSnackbar(message)
+        }
+    }
+
     val project = state?.getOrNull()
 
     Scaffold(
@@ -100,14 +152,15 @@ fun ProjectDetailScreen(id: Int, navController: NavController) {
         when {
             state == null -> LoadingScreen()
             state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.let { userMessage(it) } ?: "Error", onRetry = ::load)
-            else -> {
+            else -> Box(Modifier.fillMaxSize().padding(padding)) {
                 val p = state!!.getOrThrow()
                 val ticketsClosed = p.tickets.count { it.closedAt != null }
-                val tasksCompleted = p.tasks.count { it.completedAt != null }
+                val topTasks = p.tasks.topLevel()
+                val tasksCompleted = topTasks.count { it.completedAt != null }
 
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    contentPadding = PaddingValues(16.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     // Header
@@ -168,13 +221,13 @@ fun ProjectDetailScreen(id: Int, navController: NavController) {
                     }
 
                     // Progress
-                    if (p.tasks.isNotEmpty() || p.tickets.isNotEmpty()) {
+                    if (topTasks.isNotEmpty() || p.tickets.isNotEmpty()) {
                         item {
                             Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
                                 Column(Modifier.padding(16.dp)) {
                                     SectionLabel("Progress")
-                                    if (p.tasks.isNotEmpty()) {
-                                        ProgressBarRow("Tasks", tasksCompleted, p.tasks.size)
+                                    if (topTasks.isNotEmpty()) {
+                                        ProgressBarRow("Tasks", tasksCompleted, topTasks.size)
                                         Spacer(Modifier.height(8.dp))
                                     }
                                     if (p.tickets.isNotEmpty()) {
@@ -193,11 +246,48 @@ fun ProjectDetailScreen(id: Int, navController: NavController) {
                         }
                     }
 
-                    // Tasks — tap to toggle complete
-                    if (p.tasks.isNotEmpty()) {
-                        item { SectionLabel("Tasks") }
-                        items(p.tasks, key = { "t${it.id}" }) { t ->
-                            TaskRow(t, pending = "t${t.id}" in pending, onToggle = { toggleTask(t.id) })
+                    // Tasks — grouped by status; long-press a card to drag it onto a status
+                    item { SectionLabel("Tasks") }
+                    if (topTasks.isEmpty()) {
+                        item {
+                            Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+                                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Outlined.TaskAlt, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.outline)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("No tasks in this project yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    } else {
+                        item {
+                            Text("Press and hold a task, then drag it onto a status to move it.",
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                        }
+                        val grouped = topTasks.groupedByStatus()
+                        TASK_STATUSES.forEach { status ->
+                            val group = grouped[status].orEmpty()
+                            if (group.isNotEmpty()) {
+                                item(key = "tg$status") {
+                                    Text("$status  ${group.size}", Modifier.animateItem(), style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                items(group, key = { "t${it.id}" }) { t ->
+                                    TaskCard(
+                                        t, pending = "t${t.id}" in pending,
+                                        onToggle = { toggleTask(t.id) },
+                                        onOpen = { sheetTaskId = t.id },
+                                        onDragStart = { dragId = t.id; dragPoint = null },
+                                        onDragMove = { dragPoint = it },
+                                        onDrop = { pt ->
+                                            dropTargetAt(pt.x, pt.y, chipBounds)?.let { moveTask(t, it) }
+                                            dragId = null; dragPoint = null
+                                        },
+                                        onDragCancel = { dragId = null; dragPoint = null },
+                                        onMoveTo = { moveTask(t, it) },
+                                        modifier = Modifier.animateItem()
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -208,6 +298,27 @@ fun ProjectDetailScreen(id: Int, navController: NavController) {
                             TicketRow(t) { navController.navigate(Screen.TicketDetail.go(t.id)) }
                         }
                     }
+                }
+
+                val held = p.tasks.firstOrNull { it.id == dragId }
+                AnimatedVisibility(
+                    visible = held != null,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = fadeIn(tween(Motion.DurationFast)) + slideInVertically(tween(Motion.DurationMedium)) { it },
+                    exit = fadeOut(tween(Motion.DurationFast)) + slideOutVertically(tween(Motion.DurationFast)) { it }
+                ) {
+                    StatusDropBar(
+                        hover = dragPoint?.let { dropTargetAt(it.x, it.y, chipBounds) },
+                        current = held?.boardStatus() ?: "",
+                        onBounds = { k, b -> chipBounds[k] = b }
+                    )
+                }
+
+                p.tasks.firstOrNull { it.id == sheetTaskId }?.let { t ->
+                    TaskDetailSheet(
+                        initial = t, onDismiss = { sheetTaskId = null },
+                        onChanged = ::replaceTask, onMoveTo = { moveTask(t, it) }, snackbar = snackbar
+                    )
                 }
             }
         }
@@ -227,7 +338,8 @@ private fun ProjectDetailRow(label: String, value: String?) {
 
 @Composable
 private fun ProgressBarRow(label: String, done: Int, total: Int) {
-    val progress = if (total > 0) done.toFloat() / total.toFloat() else 0f
+    val target = if (total > 0) done.toFloat() / total.toFloat() else 0f
+    val progress by animateFloatAsState(target, tween(Motion.DurationMedium), label = "progress")
     Column {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = MaterialTheme.typography.bodySmall)
@@ -267,27 +379,6 @@ private fun MilestoneRow(m: ProjectMilestone, pending: Boolean, onToggle: () -> 
             supportingContent = if (!m.dueAt.isNullOrBlank()) {
                 { Text("Due ${fmtDate(m.dueAt)}", style = MaterialTheme.typography.labelSmall) }
             } else null
-        )
-    }
-}
-
-@Composable
-private fun TaskRow(t: ProjectTask, pending: Boolean, onToggle: () -> Unit) {
-    val completed = t.completedAt != null
-    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onToggle, enabled = !pending) {
-        ListItem(
-            leadingContent = { CompletionIcon(completed, pending) },
-            headlineContent = {
-                Text(t.name, textDecoration = if (completed) TextDecoration.LineThrough else null)
-            },
-            supportingContent = {
-                val parts = listOfNotNull(
-                    t.assignedTo,
-                    t.dueAt?.let { "Due ${fmtDate(it)}" },
-                    t.ticketNumber?.let { "Ticket $it" }
-                )
-                if (parts.isNotEmpty()) Text(parts.joinToString(" • "), style = MaterialTheme.typography.labelSmall)
-            }
         )
     }
 }

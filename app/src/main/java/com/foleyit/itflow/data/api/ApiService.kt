@@ -230,6 +230,41 @@ interface ApiService {
     @POST("tasks/{id}/toggle")
     suspend fun toggleTask(@Path("id") id: Int): ProjectTask
 
+    @Headers("Cache-Control: no-store")
+    @GET("tasks/{id}")
+    suspend fun getTask(@Path("id") id: Int): ProjectTask
+
+    /** Only the fields sent change (RivetIT 26.10.80); status is one of To Do / In Progress / Blocked / Done. */
+    @PATCH("tasks/{id}")
+    suspend fun updateTask(@Path("id") id: Int, @Body body: Map<String, @JvmSuppressWildcards Any>): ProjectTask
+
+    @Headers("Cache-Control: no-store")
+    @GET("tasks/{id}/checklist")
+    suspend fun getTaskChecklist(@Path("id") id: Int): TaskChecklistResponse
+
+    @POST("tasks/{id}/checklist")
+    suspend fun addTaskChecklistItem(@Path("id") id: Int, @Body body: Map<String, String>): TaskChecklistItem
+
+    @PATCH("tasks/{id}/checklist/{itemId}")
+    suspend fun updateTaskChecklistItem(
+        @Path("id") id: Int, @Path("itemId") itemId: Int,
+        @Body body: Map<String, @JvmSuppressWildcards Any>
+    ): TaskChecklistItem
+
+    @Headers("Cache-Control: no-store")
+    @GET("tasks/{id}/subtasks")
+    suspend fun getTaskSubtasks(@Path("id") id: Int): TaskSubtasksResponse
+
+    @POST("tasks/{id}/subtasks")
+    suspend fun addTaskSubtask(@Path("id") id: Int, @Body body: Map<String, String>): ProjectTask
+
+    @Headers("Cache-Control: no-store")
+    @GET("tasks/{id}/comments")
+    suspend fun getTaskComments(@Path("id") id: Int): TaskCommentsResponse
+
+    @POST("tasks/{id}/comments")
+    suspend fun addTaskComment(@Path("id") id: Int, @Body body: Map<String, String>): Map<String, Int>
+
     @POST("milestones/{id}/toggle")
     suspend fun toggleMilestone(@Path("id") id: Int): ProjectMilestone
 
