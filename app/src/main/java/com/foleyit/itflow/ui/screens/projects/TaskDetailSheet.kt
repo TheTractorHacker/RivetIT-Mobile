@@ -1,5 +1,8 @@
 package com.foleyit.itflow.ui.screens.projects
 
+import androidx.compose.ui.res.stringResource
+import com.foleyit.itflow.data.repo.outcomeUnclear
+import com.foleyit.itflow.R
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -64,12 +67,21 @@ fun TaskDetailSheet(
     var commentText by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(setOf<String>()) }
 
-    fun write(key: String, failure: String, block: suspend () -> Unit) {
+    val unconfirmed = stringResource(R.string.tasks_unconfirmed)
+
+    /** [recheck] reloads what [block] may have changed when the server gave no clear answer. */
+    fun write(key: String, failure: String, recheck: suspend () -> Unit, block: suspend () -> Unit) {
         if (key in busy) return
         busy = busy + key
         scope.launch {
             runCatching { block() }
-                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; snackbar.showSnackbar("$failure: ${userMessage(it)}") }
+                .onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    if (outcomeUnclear(it)) {
+                        runCatching { recheck() }
+                        snackbar.showSnackbar(unconfirmed)
+                    } else snackbar.showSnackbar("$failure: ${userMessage(it)}")
+                }
             busy = busy - key
         }
     }
@@ -117,7 +129,9 @@ fun TaskDetailSheet(
                             TextButton(
                                 enabled = "reminder" !in busy,
                                 onClick = {
-                                    write("reminder", "Couldn't clear reminder") {
+                                    write("reminder", "Couldn't clear reminder", recheck = {
+                                        task = ApiClient.service().getTask(initial.id); onChanged(task)
+                                    }) {
                                         task = ApiClient.service().updateTask(initial.id, mapOf("reminder_at" to ""))
                                         onChanged(task)
                                     }
@@ -143,7 +157,7 @@ fun TaskDetailSheet(
                             Checkbox(
                                 checked = item.done, enabled = "c${item.id}" !in busy,
                                 onCheckedChange = { v ->
-                                    write("c${item.id}", "Couldn't update item") {
+                                    write("c${item.id}", "Couldn't update item", recheck = { reloadChecklist() }) {
                                         ApiClient.service().updateTaskChecklistItem(initial.id, item.id, mapOf("done" to v))
                                         reloadChecklist()
                                         runCatching { ApiClient.service().getTask(initial.id) }.onSuccess { task = it; onChanged(it) }
@@ -155,7 +169,11 @@ fun TaskDetailSheet(
                     }
                 }
                 AddRow("Add checklist item", checkText, { checkText = it }, "check" in busy) {
-                    write("check", "Couldn't add item") {
+                    write("check", "Couldn't add item", recheck = {
+                        val t = checkText.trim()
+                        if (ApiClient.service().getTaskChecklist(initial.id).items.orEmpty().any { it.text == t }) checkText = ""
+                        reloadChecklist()
+                    }) {
                         ApiClient.service().addTaskChecklistItem(initial.id, mapOf("text" to checkText.trim()))
                         checkText = ""; reloadChecklist()
                         runCatching { ApiClient.service().getTask(initial.id) }.onSuccess { task = it; onChanged(it) }
@@ -179,7 +197,11 @@ fun TaskDetailSheet(
                     }
                 }
                 AddRow("Add subtask", subText, { subText = it }, "sub" in busy) {
-                    write("sub", "Couldn't add subtask") {
+                    write("sub", "Couldn't add subtask", recheck = {
+                        val t = subText.trim()
+                        if (ApiClient.service().getTaskSubtasks(initial.id).subtasks.orEmpty().any { it.name == t }) subText = ""
+                        reloadSubtasks()
+                    }) {
                         ApiClient.service().addTaskSubtask(initial.id, mapOf("name" to subText.trim()))
                         subText = ""; reloadSubtasks()
                     }
@@ -198,7 +220,11 @@ fun TaskDetailSheet(
                     }
                 }
                 AddRow("Add a comment", commentText, { commentText = it }, "comment" in busy) {
-                    write("comment", "Couldn't post comment") {
+                    write("comment", "Couldn't post comment", recheck = {
+                        val t = commentText.trim()
+                        if (ApiClient.service().getTaskComments(initial.id).comments.orEmpty().any { it.body == t }) commentText = ""
+                        reloadComments()
+                    }) {
                         ApiClient.service().addTaskComment(initial.id, mapOf("body" to commentText.trim()))
                         commentText = ""; reloadComments()
                     }

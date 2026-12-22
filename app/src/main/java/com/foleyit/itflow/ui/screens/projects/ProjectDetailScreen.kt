@@ -1,5 +1,8 @@
 package com.foleyit.itflow.ui.screens.projects
 
+import androidx.compose.ui.res.stringResource
+import com.foleyit.itflow.data.repo.outcomeUnclear
+import com.foleyit.itflow.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -96,6 +99,8 @@ fun ProjectDetailScreen(id: Int, navController: NavController) {
     val chipBounds = remember { mutableMapOf<String, FloatArray>() }
     var sheetTaskId by remember { mutableStateOf<Int?>(null) }
 
+    val unconfirmed = stringResource(R.string.tasks_unconfirmed)
+
     fun replaceTask(updated: ProjectTask) {
         state?.getOrNull()?.let { p ->
             state = Result.success(p.copy(tasks = p.tasks.map { if (it.id == updated.id) updated else it }))
@@ -110,7 +115,13 @@ fun ProjectDetailScreen(id: Int, navController: NavController) {
         scope.launch {
             runCatching { ApiClient.service().updateTask(task.id, mapOf("status" to status)) }
                 .onSuccess { replaceTask(it); snackbar.showSnackbar("Moved to $status") }
-                .onFailure { snackbar.showSnackbar("Couldn't move task: ${userMessage(it)}") }
+                .onFailure {
+                    if (outcomeUnclear(it)) {
+                        // Reload without blanking the screen, so the board shows where the task really is.
+                        runCatching { ApiClient.service().getProject(id) }.onSuccess { p -> state = Result.success(p) }
+                        snackbar.showSnackbar(unconfirmed)
+                    } else snackbar.showSnackbar("Couldn't move task: ${userMessage(it)}")
+                }
             pending = pending - key
         }
     }

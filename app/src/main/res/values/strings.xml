@@ -5,7 +5,7 @@
     <!-- Navigation -->
     <string name="nav_approvals">Approvals</string>
     <string name="nav_new_request">New request</string>
-    <string name="nav_my_tasks">My tasks</string>
+    <string name="nav_my_tasks">Workflow tasks</string>
     <string name="nav_approvals_badge">%1$d waiting</string>
     <string name="nav_tasks_badge">%1$d overdue</string>
     <string name="menu_open_description">Menu, items need attention</string>
@@ -93,7 +93,7 @@
     <string name="date_picker_ok">OK</string>
 
     <!-- Tasks -->
-    <string name="tasks_title">My tasks</string>
+    <string name="tasks_title">Workflow tasks</string>
     <string name="tasks_empty">You have no workflow tasks</string>
     <string name="tasks_overdue">Overdue</string>
     <string name="tasks_due_soon">Due soon</string>
