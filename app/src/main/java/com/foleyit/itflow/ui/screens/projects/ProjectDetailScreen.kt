@@ -100,6 +100,7 @@ fun ProjectDetailScreen(id: Int, navController: NavController) {
     var sheetTaskId by remember { mutableStateOf<Int?>(null) }
 
     val unconfirmed = stringResource(R.string.tasks_unconfirmed)
+    val unrefreshed = stringResource(R.string.tasks_unconfirmed_offline)
 
     fun replaceTask(updated: ProjectTask) {
         state?.getOrNull()?.let { p ->
@@ -113,16 +114,21 @@ fun ProjectDetailScreen(id: Int, navController: NavController) {
         if (key in pending) return
         pending = pending + key
         scope.launch {
-            runCatching { ApiClient.service().updateTask(task.id, mapOf("status" to status)) }
-                .onSuccess { replaceTask(it); snackbar.showSnackbar("Moved to $status") }
-                .onFailure {
+            val message = runCatching { ApiClient.service().updateTask(task.id, mapOf("status" to status)) }.fold(
+                onSuccess = { replaceTask(it); "Moved to $status" },
+                onFailure = {
                     if (outcomeUnclear(it)) {
                         // Reload without blanking the screen, so the board shows where the task really is.
-                        runCatching { ApiClient.service().getProject(id) }.onSuccess { p -> state = Result.success(p) }
-                        snackbar.showSnackbar(unconfirmed)
-                    } else snackbar.showSnackbar("Couldn't move task: ${userMessage(it)}")
-                }
+                        runCatching { ApiClient.service().getProject(id) }.fold(
+                            onSuccess = { p -> state = Result.success(p); unconfirmed },
+                            onFailure = { unrefreshed },
+                        )
+                    } else "Couldn't move task: ${userMessage(it)}"
+                },
+            )
+            // Before the snackbar, which suspends until it is dismissed.
             pending = pending - key
+            snackbar.showSnackbar(message)
         }
     }
 

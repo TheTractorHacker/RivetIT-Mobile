@@ -82,8 +82,9 @@
     <string name="requests_send_as_new">Send as a new request</string>
     <string name="requests_check_tickets">Check my tickets</string>
     <string name="requests_send_again">I checked, send it again</string>
-    <string name="approvals_unconfirmed">That may have gone through. The list has been refreshed, so check it before trying again.</string>
-    <string name="tasks_unconfirmed">That may have gone through. The list has been refreshed, so check it before trying again.</string>
+    <string name="approvals_unconfirmed">That may have gone through. Check the list before trying again.</string>
+    <string name="tasks_unconfirmed">That may have gone through. Check the list before trying again.</string>
+    <string name="tasks_unconfirmed_offline">That may have gone through, and the list couldn\'t be refreshed. Check it when you\'re back online before trying again.</string>
     <string name="requests_created">Request created</string>
     <string name="requests_created_body">Your request was submitted and a ticket was opened.</string>
     <string name="requests_pending">Waiting for approval</string>

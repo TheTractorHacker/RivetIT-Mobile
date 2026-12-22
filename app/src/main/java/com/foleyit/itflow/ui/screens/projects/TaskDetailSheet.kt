@@ -68,21 +68,22 @@ fun TaskDetailSheet(
     var busy by remember { mutableStateOf(setOf<String>()) }
 
     val unconfirmed = stringResource(R.string.tasks_unconfirmed)
+    val unrefreshed = stringResource(R.string.tasks_unconfirmed_offline)
 
     /** [recheck] reloads what [block] may have changed when the server gave no clear answer. */
     fun write(key: String, failure: String, recheck: suspend () -> Unit, block: suspend () -> Unit) {
         if (key in busy) return
         busy = busy + key
         scope.launch {
-            runCatching { block() }
-                .onFailure {
-                    if (it is kotlinx.coroutines.CancellationException) throw it
-                    if (outcomeUnclear(it)) {
-                        runCatching { recheck() }
-                        snackbar.showSnackbar(unconfirmed)
-                    } else snackbar.showSnackbar("$failure: ${userMessage(it)}")
-                }
+            val message = runCatching { block() }.exceptionOrNull()?.let {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                if (!outcomeUnclear(it)) "$failure: ${userMessage(it)}"
+                else if (runCatching { recheck() }.isSuccess) unconfirmed
+                else unrefreshed
+            }
+            // Before the snackbar, which suspends until it is dismissed.
             busy = busy - key
+            message?.let { snackbar.showSnackbar(it) }
         }
     }
 
@@ -157,7 +158,10 @@ fun TaskDetailSheet(
                             Checkbox(
                                 checked = item.done, enabled = "c${item.id}" !in busy,
                                 onCheckedChange = { v ->
-                                    write("c${item.id}", "Couldn't update item", recheck = { reloadChecklist() }) {
+                                    write("c${item.id}", "Couldn't update item", recheck = {
+                                        ApiClient.service().getTaskChecklist(initial.id)
+                                        reloadChecklist()
+                                    }) {
                                         ApiClient.service().updateTaskChecklistItem(initial.id, item.id, mapOf("done" to v))
                                         reloadChecklist()
                                         runCatching { ApiClient.service().getTask(initial.id) }.onSuccess { task = it; onChanged(it) }

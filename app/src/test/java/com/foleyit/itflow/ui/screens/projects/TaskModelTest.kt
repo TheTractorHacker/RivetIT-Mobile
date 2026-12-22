@@ -3,6 +3,7 @@ package com.foleyit.itflow.ui.screens.projects
 import com.foleyit.itflow.data.api.ProjectTask
 import com.foleyit.itflow.data.api.TaskChecklistProgress
 import com.foleyit.itflow.data.api.TaskRepeat
+import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -63,5 +64,14 @@ class TaskModelTest {
         assertNull(base.copy(reminderAt = "  ").reminderRaw())
         assertEquals(false, base.copy(reminderAt = "2026-11-02 09:00:00").reminderDelivered())
         assertEquals(true, base.copy(reminderAt = "2026-11-02 09:00:00", reminderSentAt = "2026-11-02 09:00:05").reminderDelivered())
+    }
+
+    @Test fun olderServerPayloadHasNoReminderOrRepeat() {
+        // A server before RivetIT 26.10.80 omits these fields altogether.
+        val old = Gson().fromJson("""{"id":7,"name":"Old","status":"To Do","progress":0}""", ProjectTask::class.java)
+        assertNull(old.reminderRaw())
+        assertNull(old.repeatText())
+        assertEquals(false, old.reminderDelivered())
+        assertEquals("To Do", old.boardStatus())
     }
 }
