@@ -1,14 +1,13 @@
 package com.foleyit.itflow.ui.util
 
+import com.foleyit.itflow.data.api.ApiErrorBody
 import com.google.gson.Gson
 import retrofit2.HttpException
-
-private data class StepUpErrorBody(val error: String?)
 
 /** The server's `{"error": "..."}` text for an HTTP failure, or null. */
 internal fun backendMessage(e: HttpException): String? = try {
     e.response()?.errorBody()?.string()
-        ?.let { Gson().fromJson(it, StepUpErrorBody::class.java)?.error }
+        ?.let { Gson().fromJson(it, ApiErrorBody::class.java)?.error }
         ?.takeIf { it.isNotBlank() }
 } catch (_: Exception) { null }
 
