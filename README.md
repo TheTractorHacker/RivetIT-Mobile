@@ -25,13 +25,13 @@ Tickets, public replies and internal notes, live chat, appointments, assets and 
 
 ## Install and setup
 
-Download a beta APK from the [Actions workflow](https://github.com/TheTractorHacker/RivetIT-Mobile/actions/workflows/build.yml) or a published release. Enter your RivetIT server URL, then sign in with a technician account. Source builds require Android SDK 36 and a valid `app/google-services.json` for Firebase push notifications; the checked-in file is only a placeholder.
+Download the signed APK from the latest [release](https://github.com/TheTractorHacker/RivetIT-Mobile/releases/latest). Test builds are available as artifacts of the [Actions workflow](https://github.com/TheTractorHacker/RivetIT-Mobile/actions/workflows/build.yml). Enter your RivetIT server URL, then sign in with a technician account. Source builds require Android SDK 36 and a valid `app/google-services.json` for Firebase push notifications; the checked-in file is only a placeholder.
 
 The application ID remains `com.foleyit.itflow.internal` (`.beta` for debug builds) so existing installations can update without losing their local settings. The legacy Java/Kotlin package namespace and API route names are also retained for compatibility.
 
 ### Beta APK signing limitation
 
-Beta APKs are debug builds signed with the public, committed `app/debug.keystore` (password `android`) and are debuggable. Anyone can build an APK with the same application ID and signature, so install betas only from this repository's releases and treat them as test builds, not production. Passkey Digital Asset Links trust the same public fingerprint for the beta ID. Planned fix: sign distributed betas with a CI-secret key (separate from the release key), register that fingerprint, and ship a non-debuggable `beta` build type. Use the signed release build for production.
+Beta APKs are debug builds signed with the public, committed `app/debug.keystore` (password `android`) and are debuggable. Anyone can build an APK with the same application ID and signature, so install betas only from this repository's own workflow runs and treat them as test builds, not production. Releases carry only the signed APK. Planned fix: sign distributed betas with a CI-secret key (separate from the release key) and ship a non-debuggable `beta` build type. Use the signed release build for production.
 
 ## Development
 
