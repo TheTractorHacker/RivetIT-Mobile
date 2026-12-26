@@ -29,6 +29,7 @@ import androidx.credentials.PublicKeyCredential
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
+import com.foleyit.itflow.ui.components.searchFieldColors
 import com.foleyit.itflow.data.api.ApiClient
 import com.foleyit.itflow.data.api.FcmTokenRequest
 import com.foleyit.itflow.data.api.LoginRequest
@@ -169,12 +170,16 @@ fun LoginScreen(prefs: AppPreferences, onLoggedIn: () -> Unit, onChangeServer: (
         Spacer(Modifier.height(20.dp))
 
         if (!requires2fa) {
-            OutlinedTextField(value = username, onValueChange = { username = it },
+            OutlinedTextField(
+                colors = searchFieldColors(),
+                value = username, onValueChange = { username = it },
                 label = { Text("Username or email") }, leadingIcon = { Icon(Icons.Outlined.Person, null) },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(value = password, onValueChange = { password = it },
+            OutlinedTextField(
+                colors = searchFieldColors(),
+                value = password, onValueChange = { password = it },
                 label = { Text("Password") }, leadingIcon = { Icon(Icons.Outlined.Lock, null) },
                 trailingIcon = { IconButton(onClick = { obscure = !obscure }) {
                     Icon(if (obscure) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, if (obscure) "Show password" else "Hide password")
@@ -194,7 +199,9 @@ fun LoginScreen(prefs: AppPreferences, onLoggedIn: () -> Unit, onChangeServer: (
                 }
             }
             Spacer(Modifier.height(16.dp))
-            OutlinedTextField(value = totpCode,
+            OutlinedTextField(
+                colors = searchFieldColors(),
+                value = totpCode,
                 onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) totpCode = it },
                 label = { Text("6-digit code") }, leadingIcon = { Icon(Icons.Outlined.Key, null) },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,

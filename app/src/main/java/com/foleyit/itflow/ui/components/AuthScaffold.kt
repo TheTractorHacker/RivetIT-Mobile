@@ -1,5 +1,10 @@
 package com.foleyit.itflow.ui.components
 
+import android.app.Activity
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -26,6 +31,7 @@ import com.foleyit.itflow.ui.theme.deep
  */
 @Composable
 fun AuthScaffold(content: @Composable ColumnScope.() -> Unit) {
+    LightStatusBarIcons()
     val deep = MaterialTheme.colorScheme.deep()
     BoxWithConstraints(Modifier.fillMaxSize().background(deep).imePadding()) {
         val height = maxHeight
@@ -65,6 +71,24 @@ fun AuthScaffold(content: @Composable ColumnScope.() -> Unit) {
                     content = content,
                 )
             }
+        }
+    }
+}
+
+/** Signed-out screens on show. Counted because the next one composes before the last one leaves. */
+private var darkHeaders = 0
+
+/** White clock and battery over the dark band; the theme's own choice comes back afterwards. */
+@Composable
+private fun LightStatusBarIcons() {
+    val view = LocalView.current
+    val lightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    DisposableEffect(lightTheme) {
+        val controller = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
+        darkHeaders++
+        controller?.isAppearanceLightStatusBars = false
+        onDispose {
+            if (--darkHeaders == 0) controller?.isAppearanceLightStatusBars = lightTheme
         }
     }
 }

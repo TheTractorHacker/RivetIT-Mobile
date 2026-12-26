@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.foleyit.itflow.ui.components.searchFieldColors
 import com.foleyit.itflow.data.api.ApiClient
 import com.foleyit.itflow.data.local.AppPreferences
 import com.foleyit.itflow.data.ssl.FingerprintTrustManager
@@ -163,6 +164,7 @@ fun ServerSetupScreen(prefs: AppPreferences, onDone: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
+                        colors = searchFieldColors(),
                         value = confirmInput,
                         onValueChange = { confirmInput = it },
                         singleLine = true,
@@ -204,6 +206,7 @@ fun ServerSetupScreen(prefs: AppPreferences, onDone: () -> Unit) {
         Spacer(Modifier.height(20.dp))
 
         OutlinedTextField(
+            colors = searchFieldColors(),
             value = url, onValueChange = { url = it },
             label = { Text("Server URL") },
             placeholder = { Text("https://itflow.example.com") },
