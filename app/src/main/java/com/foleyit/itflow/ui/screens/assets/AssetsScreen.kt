@@ -1,5 +1,7 @@
 package com.foleyit.itflow.ui.screens.assets
 
+import com.foleyit.itflow.ui.components.StatusTag
+import com.foleyit.itflow.ui.components.EntityRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -102,7 +104,8 @@ fun AssetsScreen(navController: NavController) {
                     }
                 },
                 singleLine = true,
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = MaterialTheme.shapes.medium,
+                colors = com.foleyit.itflow.ui.components.searchFieldColors(),
                 textStyle = MaterialTheme.typography.bodyMedium
             )
             if (availableCategories.isNotEmpty()) {
@@ -150,37 +153,21 @@ fun AssetsScreen(navController: NavController) {
                             item(key = "refresh_status") { PagedListStatus(ls.isRefreshing, ls.error?.let(::userMessage), list::retry) }
                         }
                         items(displayedItems, key = { it.id }) { a ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.large,
-                                onClick = { navController.navigate(Screen.AssetDetail.go(a.id)) }
-                            ) {
-                                ListItem(
-                                    leadingContent = {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .background(
-                                                    MaterialTheme.colorScheme.secondaryContainer,
-                                                    MaterialTheme.shapes.medium
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                assetTypeIcon(a.type),
-                                                null,
-                                                tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                            )
-                                        }
-                                    },
-                                    headlineContent = { Text(a.name, fontWeight = FontWeight.Medium) },
-                                    supportingContent = {
-                                        val model = listOfNotNull(a.make, a.model).joinToString(" ")
-                                        Text(listOfNotNull(model, a.client).filter { it.isNotBlank() }.joinToString(" · "))
-                                    },
-                                    trailingContent = { Icon(Icons.Outlined.ChevronRight, null) }
-                                )
-                            }
+                            EntityRow(
+                                title = a.name,
+                                subtitle = listOfNotNull(listOfNotNull(a.make, a.model).joinToString(" "), a.client)
+                                    .filter { it.isNotBlank() }.joinToString(" · "),
+                                onClick = { navController.navigate(Screen.AssetDetail.go(a.id)) },
+                                leading = {
+                                    Box(
+                                        Modifier.size(44.dp).background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium),
+                                        contentAlignment = Alignment.Center,
+                                    ) { Icon(assetTypeIcon(a.type), null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+                                },
+                                trailing = {
+                                    a.status?.takeIf { it.isNotBlank() }?.let { StatusTag(it, MaterialTheme.colorScheme.primary) }
+                                },
+                            )
                         }
                         if (ls.hasMore) {
                             item(key = "load_more") { LoadMoreRow(ls.isLoadingMore, list::loadMore) }

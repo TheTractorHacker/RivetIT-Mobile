@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.foleyit.itflow.ui.components.searchFieldColors
 import com.foleyit.itflow.data.api.ApiClient
 import com.foleyit.itflow.data.local.AppPreferences
 import com.foleyit.itflow.data.ssl.FingerprintTrustManager
@@ -163,6 +164,7 @@ fun ServerSetupScreen(prefs: AppPreferences, onDone: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
+                        colors = searchFieldColors(),
                         value = confirmInput,
                         onValueChange = { confirmInput = it },
                         singleLine = true,
@@ -196,26 +198,15 @@ fun ServerSetupScreen(prefs: AppPreferences, onDone: () -> Unit) {
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
-            .windowInsetsPadding(WindowInsets.systemBars),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(64.dp))
-
-        com.foleyit.itflow.ui.components.BrandMark(76.dp)
-        Spacer(Modifier.height(24.dp))
-        Text("Connect to RivetIT", style = MaterialTheme.typography.headlineMedium)
+    com.foleyit.itflow.ui.components.AuthScaffold {
+        Text("Connect to RivetIT", style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         Text("Enter your RivetIT server address.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(40.dp))
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(20.dp))
 
         OutlinedTextField(
+            colors = searchFieldColors(),
             value = url, onValueChange = { url = it },
             label = { Text("Server URL") },
             placeholder = { Text("https://itflow.example.com") },

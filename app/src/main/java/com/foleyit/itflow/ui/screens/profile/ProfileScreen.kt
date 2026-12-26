@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.profile
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -404,15 +405,10 @@ fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    val avatarGradient = Brush.linearGradient(
-                        listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.inversePrimary),
-                        start = Offset.Zero,
-                        end = Offset.Infinite
-                    )
                     Box(
                         modifier = Modifier
                             .size(88.dp)
-                            .background(avatarGradient, CircleShape),
+                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(30.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

@@ -8,7 +8,7 @@ data class KbColors(
     val link: String,
     val border: String,
     val codeBackground: String,
-    val dark: Boolean,
+    val dark: Boolean, val panel: String = background,
 )
 
 data class KbFile(val name: String, val url: String)
@@ -28,6 +28,13 @@ internal fun linkCredentialTokens(html: String): String =
 
 /** Scheme the reader intercepts; never leaves the app. */
 const val CREDENTIAL_LINK_PREFIX = "rivetit://credentials/"
+
+/** Never resolves on the network: the article WebView answers these from the app's own font resources. */
+const val KB_FONT_PREFIX = "https://appfont.rivetit.invalid/"
+
+private fun kbFontFaces(): String = listOf("regular" to 400, "semibold" to 600, "bold" to 700).joinToString(" ") { (file, weight) ->
+    "@font-face { font-family: \"Plex\"; font-weight: $weight; src: url(\"$KB_FONT_PREFIX$file.ttf\"); }"
+}
 
 /**
  * The whole article as one scrolling page: title, category and date, the body, then attachments. Nothing sits outside
@@ -63,9 +70,10 @@ fun buildKbDocument(
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta name="color-scheme" content="${if (colors.dark) "dark" else "light"}">
         <style>
+          ${kbFontFaces()}
           html { background: ${colors.background}; -webkit-text-size-adjust: 100%; }
           body { margin: 0; padding: 16px 18px 40px; background: ${colors.background}; color: ${colors.text};
-                 font: 16px/1.6 -apple-system, Roboto, "Segoe UI", sans-serif; overflow-wrap: anywhere; }
+                 font: 16px/1.6 "Plex", Roboto, sans-serif; overflow-wrap: anywhere; }
           h1.title { font-size: 1.55em; line-height: 1.25; margin: 4px 0 10px; font-weight: 700; }
           .meta { margin-bottom: 18px; color: ${colors.muted}; font-size: 0.85em; }
           .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid ${colors.border}; margin-right: 8px; }
@@ -88,11 +96,13 @@ fun buildKbDocument(
           .files h2 { font-size: 0.8em; letter-spacing: 0.05em; text-transform: uppercase; color: ${colors.muted}; margin: 0 0 8px; }
           .file { display: block; padding: 10px 12px; margin-bottom: 8px; border: 1px solid ${colors.border}; border-radius: 10px;
                   color: ${colors.link}; text-decoration: none; }
+          .panel { background: ${colors.panel}; border-radius: 18px; padding: 2px 16px; box-shadow: 0 1px 2px rgba(11,59,60,.06), 0 6px 20px rgba(11,59,60,.07); }
+          .file { background: ${colors.panel}; }
           $darkFix
         </style></head><body>
         <h1 class="title">${escapeHtml(title)}</h1>
         <div class="meta">$meta</div>
-        <div class="body">${linkCredentialTokens(bodyHtml.orEmpty())}</div>
+        <div class="body panel">${linkCredentialTokens(bodyHtml.orEmpty())}</div>
         $files
         </body></html>
     """.trim()

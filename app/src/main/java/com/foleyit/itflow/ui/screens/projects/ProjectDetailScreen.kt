@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.projects
 
+import com.foleyit.itflow.ui.components.cardListColors
 import androidx.compose.ui.res.stringResource
 import com.foleyit.itflow.data.repo.outcomeUnclear
 import com.foleyit.itflow.R
@@ -372,6 +373,7 @@ private fun MilestoneRow(m: ProjectMilestone, pending: Boolean, onToggle: () -> 
     val completed = m.status == "completed" || m.completedAt != null
     Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onToggle, enabled = !pending) {
         ListItem(
+            colors = cardListColors(),
             leadingContent = { CompletionIcon(completed, pending) },
             headlineContent = {
                 Text(m.name, textDecoration = if (completed) TextDecoration.LineThrough else null)
@@ -387,6 +389,7 @@ private fun MilestoneRow(m: ProjectMilestone, pending: Boolean, onToggle: () -> 
 private fun TicketRow(t: ProjectTicket, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onClick) {
         ListItem(
+            colors = cardListColors(),
             leadingContent = {
                 val color = parseHexColor(t.statusColor) ?: MaterialTheme.colorScheme.outline
                 Box(

@@ -67,10 +67,6 @@ fun TasksScreen(navController: NavController) {
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
-            Text(
-                stringResource(R.string.tasks_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
-            )
             val load = ui.load
             when {
                 load.isInitialLoading -> LoadingScreen()

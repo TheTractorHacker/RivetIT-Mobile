@@ -1,5 +1,7 @@
 package com.foleyit.itflow.ui.screens.clients
 
+import com.foleyit.itflow.ui.components.DepartmentTile
+import com.foleyit.itflow.ui.components.EntityRow
 import com.foleyit.itflow.ui.util.avatarInitial
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,7 +40,8 @@ fun ClientsScreen(navController: NavController) {
                 if (search.isNotEmpty()) IconButton(onClick = { search = ""; list.onSearchChanged("") }) { Icon(Icons.Outlined.Clear, "Clear search") }
             },
             singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = MaterialTheme.shapes.medium,
+            colors = com.foleyit.itflow.ui.components.searchFieldColors(),
         )
         val ls = list.state
         when {
@@ -48,24 +51,12 @@ fun ClientsScreen(navController: NavController) {
             else -> {
                 LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(ls.items, key = { it.id }) { c ->
-                        Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = { navController.navigate(Screen.ClientDetail.go(c.id)) }) {
-                            ListItem(
-                                headlineContent = { Text(c.name, fontWeight = FontWeight.Medium) },
-                                supportingContent = if (c.city != null) {{ Text("${c.city}, ${c.state ?: ""}") }} else null,
-                                leadingContent = {
-                                    Surface(shape = MaterialTheme.shapes.extraLarge,
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        modifier = Modifier.size(40.dp)) {
-                                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                            Text(avatarInitial(c.name),
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                        }
-                                    }
-                                },
-                                trailingContent = { Icon(Icons.Outlined.ChevronRight, null) }
-                            )
-                        }
+                        EntityRow(
+                            title = c.name,
+                            subtitle = listOfNotNull(c.city, c.state).filter { it.isNotBlank() }.joinToString(", "),
+                            onClick = { navController.navigate(Screen.ClientDetail.go(c.id)) },
+                            leading = { DepartmentTile(c.name, size = 44.dp) },
+                        )
                     }
                     if (ls.hasMore) {
                         item(key = "load_more") { LoadMoreRow(ls.isLoadingMore, list::loadMore) }

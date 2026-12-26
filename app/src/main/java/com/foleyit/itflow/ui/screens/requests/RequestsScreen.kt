@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.requests
 
+import com.foleyit.itflow.ui.components.cardListColors
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.clickable
@@ -82,10 +83,6 @@ fun RequestsScreen(navController: NavController) {
 private fun CatalogStage(ui: RequestUiState, vm: ServiceCatalogViewModel) {
     val load = ui.load
     Column(Modifier.fillMaxSize()) {
-        Text(
-            stringResource(R.string.requests_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
-        )
         when {
             load.isInitialLoading -> LoadingScreen()
             load.isInitialError -> ErrorScreen(userMessage(load.error!!), onRetry = vm::refresh)
@@ -182,6 +179,7 @@ private fun CatalogTile(item: CatalogItem, onClick: () -> Unit) {
 private fun CatalogRow(item: CatalogItem, modifier: Modifier, onClick: () -> Unit) {
     Card(onClick = onClick, shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth()) {
         ListItem(
+            colors = cardListColors(),
             leadingContent = {
                 Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(40.dp)) {
                     Box(contentAlignment = Alignment.Center) { Icon(iconVector(item.icon), null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }

@@ -1,5 +1,7 @@
 package com.foleyit.itflow.ui.screens.projects
 
+import com.foleyit.itflow.ui.components.searchFieldColors
+import com.foleyit.itflow.ui.components.cardListColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -56,7 +58,8 @@ fun ProjectsScreen(navController: NavController) {
                     }
                 },
                 singleLine = true,
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = MaterialTheme.shapes.medium,
+                colors = searchFieldColors(),
                 textStyle = MaterialTheme.typography.bodyMedium
             )
             LazyRow(
@@ -104,6 +107,7 @@ private fun ProjectCard(p: ProjectSummary, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onClick) {
         Column {
             ListItem(
+                colors = cardListColors(),
                 leadingContent = {
                     Box(
                         modifier = Modifier
