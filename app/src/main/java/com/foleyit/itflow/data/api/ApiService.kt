@@ -348,6 +348,8 @@ interface ApiService {
     @GET("me")
     suspend fun getProfile(): UserProfile
 
+    // A wrong current password answers 401; that must show an error, not sign the user out.
+    @Headers("${ApiClient.KEEP_SESSION_ON_401}: 1")
     @PUT("me")
     suspend fun updateProfile(@Body body: UpdateProfileRequest)
 
