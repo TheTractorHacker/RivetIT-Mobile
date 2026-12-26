@@ -1,6 +1,5 @@
 package com.foleyit.itflow.ui.screens.clients
 
-import com.foleyit.itflow.ui.util.avatarInitial
 import android.content.Intent
 import com.foleyit.itflow.ui.util.userMessage
 import android.net.Uri
@@ -68,29 +67,17 @@ fun ClientDetailScreen(id: Int, navController: NavController) {
             else -> {
                 val client = clientState!!.getOrThrow()
                 Column(Modifier.fillMaxSize().padding(padding)) {
-                    // Client header
-                    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+                    // Department header
+                    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = MaterialTheme.shapes.extraLarge,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(56.dp)) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(avatarInitial(client.name),
-                                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                }
-                            }
+                            com.foleyit.itflow.ui.components.DepartmentTile(client.name, size = 56.dp)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(client.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 client.city?.let { Text("$it${if (!client.state.isNullOrBlank()) ", ${client.state}" else ""}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
-                            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
-                                Text("${client.openTickets} open", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            }
+                            com.foleyit.itflow.ui.components.StatusTag("${client.openTickets} open", MaterialTheme.colorScheme.primary)
                         }
                     }
                     // Quick actions
