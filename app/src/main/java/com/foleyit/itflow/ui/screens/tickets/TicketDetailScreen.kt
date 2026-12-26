@@ -27,7 +27,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
+import com.foleyit.itflow.data.timer.ActiveTimer
+import com.foleyit.itflow.data.timer.formatClock
+import com.foleyit.itflow.data.timer.timeWorkedString
 import com.foleyit.itflow.data.api.*
+import com.foleyit.itflow.data.Capabilities
+import com.foleyit.itflow.data.LocalCapabilities
+import com.foleyit.itflow.data.attachments.AttachmentRules
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import com.foleyit.itflow.data.attachments.PickedFile
+import com.foleyit.itflow.data.attachments.StreamingFileBody
+import com.foleyit.itflow.data.attachments.describe
+import com.foleyit.itflow.data.attachments.ticketAttachmentUrl
 import com.foleyit.itflow.ui.navigation.Screen
 import com.foleyit.itflow.ui.util.fmtDate
 import java.text.NumberFormat
@@ -36,13 +48,6 @@ import com.foleyit.itflow.ui.components.ErrorScreen
 import com.foleyit.itflow.ui.components.LoadingScreen
 import com.foleyit.itflow.ui.components.PriorityBadge
 import com.foleyit.itflow.ui.util.userMessage
-import com.foleyit.itflow.R
-import com.foleyit.itflow.data.model.TicketAttachment
-import com.foleyit.itflow.data.api.FeatureParsers
-import com.foleyit.itflow.ui.screens.tickets.attachments.*
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -64,14 +69,26 @@ fun TicketDetailScreen(id: Int, navController: NavController) {
     // Read-only roles still get the ticket; the controls that would be refused are hidden.
     val canWrite = com.foleyit.itflow.data.LocalCapabilities.current.canWrite(com.foleyit.itflow.data.Capabilities.SUPPORT)
 
-    // Timer
-    var timerRunning by remember { mutableStateOf(false) }
-    var elapsed by remember { mutableLongStateOf(0L) }
-    var timerStart by remember { mutableLongStateOf(0L) }
+    // The timer is app-level (saved to disk), so it keeps running when the technician leaves this ticket.
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    LaunchedEffect(Unit) { ActiveTimer.ensureLoaded(appContext) }
+    val timerSnap by ActiveTimer.state.collectAsState()
+    val mine = timerSnap?.takeIf { it.ticketId == id }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(mine?.running) {
+        while (mine?.running == true) {
+            nowMs = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    val elapsed = mine?.elapsedSec(nowMs) ?: 0L
+    val timerRunning = mine?.running == true
 
     // Sheets
     var showReply by rememberSaveable { mutableStateOf(false) }
     var replySubmitting by remember { mutableStateOf(false) }
+    var uploadProgress by remember { mutableStateOf<Float?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     var replyError by remember { mutableStateOf<String?>(null) }
     var showStatusPicker by remember { mutableStateOf(false) }
     var showAddWorksheet by remember { mutableStateOf(false) }
@@ -83,38 +100,8 @@ fun TicketDetailScreen(id: Int, navController: NavController) {
     var refresh by remember { mutableIntStateOf(0) }
     var chargesEnabled by remember { mutableStateOf(false) }
 
-    // Attachments: files listed on the ticket, and the files queued for the reply being written.
-    val ctx = LocalContext.current
-    val resources = androidx.compose.ui.platform.LocalResources.current
-    val canViewAttachments = com.foleyit.itflow.data.LocalCapabilities.current.canView(com.foleyit.itflow.data.Capabilities.SUPPORT)
-    var attachments by remember { mutableStateOf<List<TicketAttachment>>(emptyList()) }
-    var attachmentsFailed by remember { mutableStateOf(false) }
-    var openingAttachmentId by remember { mutableStateOf<Int?>(null) }
-    var queue by remember { mutableStateOf(AttachmentQueue()) }
-    var replyPosted by remember { mutableStateOf(false) }
-    var showAttachSheet by remember { mutableStateOf(false) }
-    val maxUploadBytes = AttachmentRules.DEFAULT_MAX_BYTES
-    // Temp files (downloads, camera shots) are removed when the screen closes; recent ones stay so a viewer that was
-    // just launched can still read its file.
-    DisposableEffect(Unit) { onDispose { AttachmentTransfer.clearTemp(ctx, olderThanMs = 10 * 60_000L) } }
-
-    LaunchedEffect(timerRunning) {
-        if (timerRunning) {
-            timerStart = System.currentTimeMillis() - elapsed * 1000
-            while (timerRunning) {
-                elapsed = (System.currentTimeMillis() - timerStart) / 1000
-                delay(1000)
-            }
-        }
-    }
-
-    val timerDisplay = remember(elapsed) {
-        val h = elapsed / 3600; val m = (elapsed % 3600) / 60; val s = elapsed % 60
-        "$h:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}"
-    }
-    val timeWorkedString = remember(elapsed) {
-        "${(elapsed/3600).toString().padStart(2,'0')}:${((elapsed%3600)/60).toString().padStart(2,'0')}:00"
-    }
+    val timerDisplay = formatClock(elapsed)
+    val timeWorkedText = timeWorkedString(elapsed)
 
     fun load() {
         scope.launch {
@@ -123,14 +110,6 @@ fun TicketDetailScreen(id: Int, navController: NavController) {
             chargesEnabled = runCatching { ApiClient.profile() }.getOrNull()?.modules?.ticketChargesEnabled ?: false
             worksheets = runCatching { ApiClient.service().getTicketWorksheets(id) }.getOrDefault(emptyList())
             outtakes = runCatching { ApiClient.service().getTicketOuttakes(id) }.getOrDefault(emptyList())
-            if (canViewAttachments) {
-                runCatching { FeatureParsers.attachments(ApiClient.service().getTicketAttachments(id)) }
-                    .onSuccess { attachments = it; attachmentsFailed = false }
-                    .onFailure { e ->
-                        // An older server without the endpoint (404) just has no section; other failures say so.
-                        attachmentsFailed = (e as? retrofit2.HttpException)?.code() != 404
-                    }
-            }
             if (statuses.isEmpty()) {
                 statuses = runCatching { ApiClient.service().getTicketStatuses() }.getOrDefault(emptyList())
             }
@@ -180,83 +159,59 @@ fun TicketDetailScreen(id: Int, navController: NavController) {
         )
     }
 
-    val pickers = rememberAttachmentPickers(
-        onPicked = { uris ->
-            val (q, rejected) = addPicked(ctx, queue, uris, maxUploadBytes)
-            queue = q
-            if (rejected != null) scope.launch { snackbar.showSnackbar(rejectionMessage(resources, rejected.first, rejected.second, maxUploadBytes)) }
-        },
-        onMessage = { id -> scope.launch { snackbar.showSnackbar(resources.getString(id)) } },
-    )
-    if (showAttachSheet) AttachSourceSheet(pickers, onDismiss = { showAttachSheet = false })
-
-    fun closeReply() {
-        showReply = false; replyError = null; replyPosted = false; queue = AttachmentQueue()
-        AttachmentTransfer.clearTemp(ctx, olderThanMs = 10 * 60_000L)
-    }
-
-    // Uploads every queued file in order after the reply is stored, updating progress per file. A failure keeps the
-    // file in the queue with a Retry; files already uploaded are never sent twice.
-    suspend fun uploadQueued() {
-        for (item in queue.toUpload) {
-            queue = queue.uploading(item.id, 0)
-            try {
-                AttachmentTransfer.upload(ctx, id, item) { pct -> queue = queue.uploading(item.id, pct) }
-                queue = queue.done(item.id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                queue = queue.failed(item.id, userMessage(e))
-            }
-        }
-    }
-
     if (showReply) {
         ReplySheet(
-            defaultTimeWorked = if (elapsed > 0) timeWorkedString else "",
+            defaultTimeWorked = if (elapsed > 0) timeWorkedText else "",
             statuses = statuses,
             submitting = replySubmitting,
+            uploadProgress = uploadProgress,
             errorMessage = replyError,
-            canAttach = canWrite,
-            attachments = queue,
-            replyPosted = replyPosted,
-            onAttach = { showAttachSheet = true },
-            onRemoveAttachment = { queue = queue.remove(it) },
-            onRetryAttachment = { queue = queue.retry(it) },
-            onDismiss = {
-                if (!replySubmitting) {
-                    val failed = replyPosted && !queue.allDone
-                    closeReply()
-                    if (failed) { load(); scope.launch { snackbar.showSnackbar(resources.getString(R.string.attach_reply_sent_partial)) } }
-                }
-            },
-            onSubmit = { reply, type, timeWorked, onsite, statusId ->
+            onDismiss = { if (!replySubmitting) { showReply = false; replyError = null } },
+            onSubmit = { reply, type, timeWorked, onsite, statusId, files ->
                 if (!replySubmitting) {
                     replySubmitting = true
                     replyError = null
+                    uploadProgress = if (files.isEmpty()) null else 0f
                     scope.launch {
                         try {
-                            if (!replyPosted) {
+                            if (files.isEmpty()) {
                                 ApiClient.service().addReply(id, reply, type = type,
                                     timeWorked = timeWorked.ifBlank { null }, onsite = onsite, statusId = statusId)
-                                replyPosted = true
-                                if (elapsed > 0) elapsed = 0L
-                            }
-                            uploadQueued()
-                            load()
-                            if (queue.hasFailures) {
-                                snackbar.showSnackbar(resources.getString(R.string.attach_reply_sent_partial))
                             } else {
-                                val n = queue.items.size
-                                closeReply()
-                                if (n > 0) snackbar.showSnackbar(resources.getQuantityString(R.plurals.attach_reply_sent_all, n, n))
+                                val total = files.sumOf { it.size }.coerceAtLeast(1L)
+                                val sent = LongArray(files.size)
+                                val parts = files.mapIndexed { i, f ->
+                                    StreamingFileBody(context.contentResolver, f) { written ->
+                                        sent[i] = written
+                                        uploadProgress = (sent.sum().toFloat() / total).coerceIn(0f, 1f)
+                                    }.part()
+                                }
+                                fun text(v: String) = v.toRequestBody("text/plain".toMediaType())
+                                val fields = buildMap<String, okhttp3.RequestBody> {
+                                    put("reply", text(reply)); put("type", text(type))
+                                    put("onsite", text(if (onsite) "1" else "0"))
+                                    timeWorked.ifBlank { null }?.let { put("time_worked", text(it)) }
+                                    statusId?.let { put("status_id", text(it.toString())) }
+                                }
+                                val result = ApiClient.service().addReplyWithFiles(id, fields, parts)
+                                val stored = result.attachments?.size ?: 0
+                                if (stored < files.size) {
+                                    // The reply is saved, so the sheet closes; say plainly which part did not make it.
+                                    snackbar.showSnackbar("Reply posted, but ${files.size - stored} of ${files.size} attachment(s) were rejected by the server")
+                                }
                             }
-                        } catch (e: CancellationException) {
-                            throw e
+                            ApiClient.invalidateTicketResponses()
+                            showReply = false
+                            load()
+                            if (mine != null) ActiveTimer.clear(appContext)
                         } catch (e: Exception) {
-                            replyError = "Could not confirm the save. Check ticket history before trying again: ${userMessage(e)}"
+                            replyError = if (files.isEmpty())
+                                "Could not confirm the save. Check ticket history before trying again: ${userMessage(e)}"
+                            else
+                                "Could not confirm the upload. Check ticket history before trying again (your draft and files are kept): ${userMessage(e)}"
                         } finally {
                             replySubmitting = false
+                            uploadProgress = null
                         }
                     }
                 }
@@ -357,7 +312,19 @@ fun TicketDetailScreen(id: Int, navController: NavController) {
                     IconButton(onClick = { navController.navigate(Screen.TicketChat.go(id)) }) {
                         Icon(Icons.Outlined.Forum, "Live Chat")
                     }
-                    if (canWrite) IconButton(onClick = { timerRunning = !timerRunning }) {
+                    if (canWrite) IconButton(onClick = {
+                        if (timerRunning) {
+                            ActiveTimer.pause(appContext)
+                        } else {
+                            state?.getOrNull()?.let { t ->
+                                if (!ActiveTimer.start(appContext, t.id, t.number, t.subject, t.client)) {
+                                    scope.launch {
+                                        snackbar.showSnackbar("A timer is already running on #${timerSnap?.number}. Open that ticket to log or discard it.")
+                                    }
+                                }
+                            }
+                        }
+                    }) {
                         Icon(
                             if (timerRunning) Icons.Outlined.PauseCircle else Icons.Outlined.PlayCircle,
                             "Timer",
@@ -428,6 +395,9 @@ fun TicketDetailScreen(id: Int, navController: NavController) {
                                         fontSize = MaterialTheme.typography.titleLarge.fontSize,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer)
                                     Spacer(Modifier.weight(1f))
+                                    TextButton(onClick = { ActiveTimer.clear(appContext) }) {
+                                        Text("Discard")
+                                    }
                                     TextButton(onClick = { showReply = true }) {
                                         Text("Log Time")
                                     }
@@ -498,34 +468,16 @@ fun TicketDetailScreen(id: Int, navController: NavController) {
                         }
                     }
 
-                    // Files on the ticket (and on its replies); tap downloads through the authenticated endpoint and opens.
-                    if (attachments.isNotEmpty()) {
-                        item(key = "attachments") {
-                            AttachmentsCard(attachments, openingAttachmentId, onOpen = { att ->
-                                openingAttachmentId = att.id
-                                scope.launch {
-                                    try {
-                                        val intent = if (AttachmentRules.openMime(att.name) == null) null else {
-                                            val f = AttachmentTransfer.download(ctx, att)
-                                            AttachmentTransfer.viewIntent(ctx, f, att.name)
-                                        }
-                                        if (intent == null) snackbar.showSnackbar(resources.getString(R.string.attach_cannot_open_type))
-                                        else try { ctx.startActivity(intent) } catch (_: android.content.ActivityNotFoundException) {
-                                            snackbar.showSnackbar(resources.getString(R.string.attach_no_viewer))
-                                        }
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (e: Exception) {
-                                        snackbar.showSnackbar(resources.getString(R.string.attach_open_failed, userMessage(e)))
-                                    } finally {
-                                        openingAttachmentId = null
-                                    }
+                    if (!ticket.attachments.isNullOrEmpty()) {
+                        item {
+                            Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Text("Attachments", style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.height(4.dp))
+                                    AttachmentRows(ticket.attachments)
                                 }
-                            })
-                        }
-                    } else if (attachmentsFailed) {
-                        item(key = "attachments_error") {
-                            Text(stringResource(R.string.attach_load_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            }
                         }
                     }
 
@@ -621,15 +573,10 @@ private fun ReplySheet(
     defaultTimeWorked: String,
     statuses: List<TicketStatus>,
     submitting: Boolean,
+    uploadProgress: Float?,
     errorMessage: String?,
-    canAttach: Boolean,
-    attachments: AttachmentQueue,
-    replyPosted: Boolean,
-    onAttach: () -> Unit,
-    onRemoveAttachment: (Long) -> Unit,
-    onRetryAttachment: (Long) -> Unit,
     onDismiss: () -> Unit,
-    onSubmit: (reply: String, type: String, timeWorked: String, onsite: Boolean, statusId: Int?) -> Unit
+    onSubmit: (reply: String, type: String, timeWorked: String, onsite: Boolean, statusId: Int?, files: List<PickedFile>) -> Unit
 ) {
     var reply by rememberSaveable { mutableStateOf("") }
     var replyType by rememberSaveable { mutableStateOf("note") }
@@ -638,6 +585,27 @@ private fun ReplySheet(
     var minutes by rememberSaveable { mutableIntStateOf(initialM) }
     var onsite by rememberSaveable { mutableStateOf(false) }
     var selectedStatusId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var files by remember { mutableStateOf<List<PickedFile>>(emptyList()) }
+    var attachProblem by remember { mutableStateOf<String?>(null) }
+    val canAttach = LocalCapabilities.current.canWrite(Capabilities.SUPPORT)
+    val resolver = androidx.compose.ui.platform.LocalContext.current.contentResolver
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        val problems = mutableListOf<String>()
+        val next = files.toMutableList()
+        for (uri in uris) {
+            val picked = runCatching { resolver.describe(uri) }.getOrNull()
+            when {
+                picked == null -> problems += "Could not read the selected file"
+                next.any { it.uri == uri } -> Unit // already attached: ignore a repeat pick
+                next.size >= AttachmentRules.MAX_FILES -> problems += "At most ${AttachmentRules.MAX_FILES} files per reply"
+                else -> AttachmentRules.problem(picked.name, picked.size)?.let { problems += it } ?: next.add(picked)
+            }
+        }
+        files = next
+        attachProblem = problems.firstOrNull()
+    }
 
     // Mirrors the web app's reply-form "Submit & set status to…" dropdown, which excludes
     // "New" (not a status a reply returns a ticket to) and "Closed" (only ever reached via
@@ -691,19 +659,9 @@ private fun ReplySheet(
             OutlinedTextField(
                 value = reply, onValueChange = { reply = it },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !replyPosted,
                 label = { Text(if (replyType == "note") "Internal note" else "Public reply") },
                 minLines = 4, maxLines = 8
             )
-            if (canAttach) {
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onAttach, enabled = !submitting && attachments.items.size < AttachmentRules.MAX_FILES) {
-                    Icon(Icons.Outlined.AttachFile, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.attach_button))
-                }
-                AttachmentChips(attachments, enabled = !submitting && !replyPosted, onRemove = onRemoveAttachment, onRetry = onRetryAttachment)
-            }
             Spacer(Modifier.height(16.dp))
             Text("Time worked", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
@@ -734,6 +692,38 @@ private fun ReplySheet(
                     }
                 }
             }
+            if (canAttach) {
+                Spacer(Modifier.height(16.dp))
+                Text("Attachments (optional)", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                files.forEach { f ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.AttachFile, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("${f.name} · ${AttachmentRules.humanSize(f.size)}", Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        IconButton(onClick = { files = files - f }, enabled = !submitting) {
+                            Icon(Icons.Outlined.Close, "Remove ${f.name}")
+                        }
+                    }
+                }
+                OutlinedButton(onClick = { picker.launch("*/*") }, enabled = !submitting) {
+                    Icon(Icons.Outlined.AttachFile, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (files.isEmpty()) "Attach files" else "Add more")
+                }
+                attachProblem?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                if (submitting && uploadProgress != null) {
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(progress = { uploadProgress }, modifier = Modifier.fillMaxWidth())
+                    Text("Uploading ${(uploadProgress * 100).toInt()}%", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             errorMessage?.let {
                 Spacer(Modifier.height(12.dp))
                 Text(it, color = MaterialTheme.colorScheme.error,
@@ -741,9 +731,7 @@ private fun ReplySheet(
             }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss, enabled = !submitting) {
-                    Text(if (replyPosted) stringResource(R.string.action_close) else "Cancel")
-                }
+                TextButton(onClick = onDismiss, enabled = !submitting) { Text("Cancel") }
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = {
@@ -751,18 +739,15 @@ private fun ReplySheet(
                             val timeWorked = if (hours > 0 || minutes > 0)
                                 "${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:00"
                             else ""
-                            onSubmit(reply, replyType, timeWorked, onsite, selectedStatusId)
+                            onSubmit(reply, replyType, timeWorked, onsite, selectedStatusId, files)
                         }
                     },
                     enabled = reply.isNotBlank() && !submitting
                 ) {
                     if (submitting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Text(
-                        when {
-                            replyPosted -> stringResource(R.string.attach_retry_uploads)
-                            replyType == "note" -> "Add internal note"
-                            else -> "Send public reply"
-                        }
+                        (if (replyType == "note") "Add internal note" else "Send public reply") +
+                            if (files.isNotEmpty()) " + ${files.size} file${if (files.size == 1) "" else "s"}" else ""
                     )
                 }
             }
@@ -840,26 +825,17 @@ private fun ReplyCard(reply: TicketReply, ticketId: Int, onDeleted: () -> Unit, 
     }
 
     Surface(
-        color = if (isNote) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.3f)
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        shape = MaterialTheme.shapes.medium,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (isNote) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f)
-            else MaterialTheme.colorScheme.outlineVariant
-        )
+        color = when {
+            isNote -> MaterialTheme.colorScheme.tertiaryContainer
+            isPublicReply -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surfaceContainer
+        },
+        shape = MaterialTheme.shapes.large,
+        shadowElevation = if (isNote || isPublicReply) 0.dp else 1.dp,
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(32.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(reply.by?.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                }
+                com.foleyit.itflow.ui.components.DepartmentTile(reply.by, size = 34.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(reply.by ?: "", style = MaterialTheme.typography.labelMedium,
@@ -941,6 +917,33 @@ private fun ReplyCard(reply: TicketReply, ticketId: Int, onDeleted: () -> Unit, 
                         modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
                 }
+            }
+            if (!reply.attachments.isNullOrEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                AttachmentRows(reply.attachments)
+            }
+        }
+    }
+}
+
+/** Attachment names with an Open button. Links open only when they are same-origin ticket uploads. */
+@Composable
+private fun AttachmentRows(items: List<TicketAttachment>) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    items.forEach { att ->
+        val link = ticketAttachmentUrl(ApiClient.serverUrl, att.url)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.AttachFile, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(att.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            if (link != null) {
+                IconButton(onClick = {
+                    try {
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link)))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        android.widget.Toast.makeText(context, "No app found to open this file", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, "Open ${att.name}") }
             }
         }
     }
@@ -1453,14 +1456,4 @@ private fun createFormError(name: String, error: Exception): String = if (error 
     "Could not confirm the $name. Check the ticket before trying again."
 } else {
     "Could not create $name: ${userMessage(error)}"
-}
-
-
-/** Same text as the picker rejections, for use outside composition (snackbars). */
-private fun rejectionMessage(resources: android.content.res.Resources, name: String, r: Rejection, maxBytes: Long): String = when (r) {
-    is Rejection.Extension -> if (r.ext.isEmpty()) resources.getString(R.string.attach_err_extension_none) else resources.getString(R.string.attach_err_extension, ".${r.ext}")
-    is Rejection.TooLarge -> resources.getString(R.string.attach_err_too_large, name, AttachmentRules.formatSize(maxBytes))
-    Rejection.Empty -> resources.getString(R.string.attach_err_empty, name)
-    Rejection.TooMany -> resources.getString(R.string.attach_err_too_many, AttachmentRules.MAX_FILES)
-    Rejection.Duplicate -> resources.getString(R.string.attach_err_duplicate, name)
 }

@@ -127,7 +127,22 @@ class MainActivity : FragmentActivity() {
             val resolvedStart = startDestination ?: return@setContent
             val themeMode by prefs.themeMode.collectAsState(initial = com.foleyit.itflow.ui.theme.ThemeMode.SYSTEM)
             val colorSeed by prefs.colorSeed.collectAsState(initial = com.foleyit.itflow.ui.theme.ColorSeed.DEFAULT.id)
+            // System bar icons must follow the app's own theme choice, not just the phone's, or a Dark-mode app
+            // on a light phone gets dark-on-dark (invisible) clock and battery.
+            val darkTheme = when (themeMode) {
+                com.foleyit.itflow.ui.theme.ThemeMode.LIGHT -> false
+                com.foleyit.itflow.ui.theme.ThemeMode.DARK -> true
+                else -> androidx.compose.foundation.isSystemInDarkTheme()
+            }
+            DisposableEffect(darkTheme) {
+                val barStyle = androidx.activity.SystemBarStyle.auto(
+                    android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT
+                ) { darkTheme }
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+                onDispose {}
+            }
             ITFlowTheme(themeMode = themeMode, colorSeed = colorSeed) {
+              com.foleyit.itflow.ui.branding.CompanyBrandingProvider(prefs) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val navController = rememberNavController()
                     var isLocked by remember { mutableStateOf(startLocked) }
@@ -226,6 +241,7 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 }
+              }
             }
         }
     }
@@ -234,6 +250,7 @@ class MainActivity : FragmentActivity() {
 @Composable
 private fun BiometricLockScreen(prefs: AppPreferences, onUnlocked: () -> Unit, onSignOut: () -> Unit) {
     val activity = androidx.activity.compose.LocalActivity.current as? FragmentActivity ?: return
+    val companyName = com.foleyit.itflow.ui.branding.LocalCompanyBranding.current.name
 
     fun authenticate() {
         val crypto = try { BiometricCrypto.cryptoObject() } catch (_: Exception) { return }
@@ -248,7 +265,7 @@ private fun BiometricLockScreen(prefs: AppPreferences, onUnlocked: () -> Unit, o
         })
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("RivetIT")
+                .setTitle(companyName)
                 .setSubtitle("Authenticate to continue")
                 .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG)
                 .setNegativeButtonText("Sign out")
@@ -264,7 +281,7 @@ private fun BiometricLockScreen(prefs: AppPreferences, onUnlocked: () -> Unit, o
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Icon(Icons.Outlined.Fingerprint, null, Modifier.size(72.dp),
                 tint = MaterialTheme.colorScheme.primary)
-            Text("RivetIT", style = MaterialTheme.typography.headlineSmall,
+            Text(companyName, style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold)
             Text("Authentication required", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))

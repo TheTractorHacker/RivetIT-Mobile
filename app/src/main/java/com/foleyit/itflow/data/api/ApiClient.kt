@@ -28,6 +28,9 @@ object ApiClient {
 
     var onUnauthorized: (() -> Unit)? = null
 
+    /** Marker header for calls whose 401 means "wrong password / code", not "session expired". */
+    const val KEEP_SESSION_ON_401 = "X-Keep-Session-On-401"
+
     fun init(serverUrl: String, token: String?, trustedCertSha: String? = null, context: Context? = null) {
         val cleanUrl = serverUrl.trimEnd('/')
         if (_serverUrl.isNotEmpty() && (_serverUrl != cleanUrl || _token != token)) clearCachedResponses()
@@ -51,12 +54,13 @@ object ApiClient {
     // never leaks the previous user's cached profile/module flags.
     suspend fun profile(): UserProfile = _cachedProfile ?: service().getProfile().also { _cachedProfile = it }
 
+    private val SLOW_POSTS = setOf("service_catalog", "approvals", "workflow_tasks")
+
     private fun clearCachedResponses() {
         try { _httpCache?.evictAll() } catch (_: Exception) { /* A failed eviction must not block sign-out. */ }
-        // In-memory feature lists/badges and downloaded attachment temp files belong to the previous session too.
+        // In-memory feature lists/badges belong to the previous session too.
         runCatching { com.foleyit.itflow.data.repo.FeatureCache.shared.clear() }
         runCatching { com.foleyit.itflow.data.repo.FeatureBadges.shared.clear() }
-        _appContext?.let { runCatching { com.foleyit.itflow.ui.screens.tickets.attachments.AttachmentTransfer.clearTemp(it) } }
     }
 
     /** Drop ticket GETs after creating a ticket so returning to the list shows it immediately. */
@@ -89,6 +93,17 @@ object ApiClient {
             .sslSocketFactory(sslContext.socketFactory, trustManager)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
+            // Multipart uploads can be hundreds of MB: allow the transfer and the server's processing time.
+            .addInterceptor { chain ->
+                if (chain.request().body is okhttp3.MultipartBody)
+                    chain.withWriteTimeout(120, TimeUnit.SECONDS).withReadTimeout(300, TimeUnit.SECONDS)
+                        .proceed(chain.request())
+                // Submitting a request or deciding an approval makes the server create tickets and send
+                // notices before it answers, which can outlast the normal timeout.
+                else if (chain.request().method == "POST" && chain.request().url.pathSegments.last() in SLOW_POSTS)
+                    chain.withReadTimeout(60, TimeUnit.SECONDS).proceed(chain.request())
+                else chain.proceed(chain.request())
+            }
             // Offline cache (10 MB)
             .apply {
                 _appContext?.let { ctx ->
@@ -98,12 +113,17 @@ object ApiClient {
             }
             // Serve stale cache when offline
             .addInterceptor { chain ->
-                val request = if (!isOnline()) {
-                    chain.request().newBuilder()
-                        .cacheControl(CacheControl.FORCE_CACHE)
-                        .build()
-                } else chain.request()
-                chain.proceed(request)
+                if (isOnline() || chain.request().method != "GET") return@addInterceptor chain.proceed(chain.request())
+                val response = chain.proceed(
+                    chain.request().newBuilder().cacheControl(CacheControl.FORCE_CACHE).build()
+                )
+                // A cache miss comes back as a synthetic 504; surface it as a network failure so the UI
+                // says "check your connection" rather than blaming the server.
+                if (response.code == 504 && response.networkResponse == null) {
+                    response.close()
+                    throw java.io.IOException("Offline and no cached copy available")
+                }
+                response
             }
             // Cache successful GETs only. A cached 404 or 401 makes Retry
             // repeat an obsolete failure even after the server recovers.
@@ -125,7 +145,8 @@ object ApiClient {
             // 401 auto-logout
             .addInterceptor { chain ->
                 val response = chain.proceed(chain.request())
-                if (response.code == 401 && _token != null) {
+                // Step-up key enrolment answers 401 for a wrong password / missing code; that is not an expired session.
+                if (response.code == 401 && _token != null && chain.request().header(KEEP_SESSION_ON_401) == null) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                         onUnauthorized?.invoke()
                     }

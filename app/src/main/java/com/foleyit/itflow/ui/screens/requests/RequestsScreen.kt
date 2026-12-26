@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.requests
 
+import com.foleyit.itflow.ui.components.cardListColors
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.clickable
@@ -35,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import com.foleyit.itflow.data.api.ApiClient
 import com.foleyit.itflow.R
 import com.foleyit.itflow.data.model.*
 import com.foleyit.itflow.ui.components.*
@@ -42,7 +45,6 @@ import com.foleyit.itflow.ui.navigation.Screen
 import com.foleyit.itflow.ui.theme.Motion
 import com.foleyit.itflow.ui.theme.statusColors
 import com.foleyit.itflow.ui.util.userMessage
-import java.io.IOException
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -68,7 +70,7 @@ fun RequestsScreen(navController: NavController) {
     ) { stage ->
         when (stage) {
             RequestStage.Catalog::class -> CatalogStage(ui, vm)
-            RequestStage.Form::class -> (ui.stage as? RequestStage.Form)?.let { FormStage(it.item, ui, vm) }
+            RequestStage.Form::class -> (ui.stage as? RequestStage.Form)?.let { FormStage(it.item, ui, vm, navController) }
             else -> (ui.stage as? RequestStage.Done)?.let { DoneStage(it, navController, vm) }
         }
     }
@@ -81,10 +83,6 @@ fun RequestsScreen(navController: NavController) {
 private fun CatalogStage(ui: RequestUiState, vm: ServiceCatalogViewModel) {
     val load = ui.load
     Column(Modifier.fillMaxSize()) {
-        Text(
-            stringResource(R.string.requests_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
-        )
         when {
             load.isInitialLoading -> LoadingScreen()
             load.isInitialError -> ErrorScreen(userMessage(load.error!!), onRetry = vm::refresh)
@@ -181,6 +179,7 @@ private fun CatalogTile(item: CatalogItem, onClick: () -> Unit) {
 private fun CatalogRow(item: CatalogItem, modifier: Modifier, onClick: () -> Unit) {
     Card(onClick = onClick, shape = MaterialTheme.shapes.large, modifier = modifier.fillMaxWidth()) {
         ListItem(
+            colors = cardListColors(),
             leadingContent = {
                 Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(40.dp)) {
                     Box(contentAlignment = Alignment.Center) { Icon(iconVector(item.icon), null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
@@ -205,7 +204,7 @@ private fun CatalogRow(item: CatalogItem, modifier: Modifier, onClick: () -> Uni
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FormStage(item: CatalogItem, ui: RequestUiState, vm: ServiceCatalogViewModel) {
+private fun FormStage(item: CatalogItem, ui: RequestUiState, vm: ServiceCatalogViewModel, navController: NavController) {
     val evaluator = remember(item) { ShowIfEvaluator(item.fields) }
     val visible = remember(item, ui.answers) { evaluator.visibleKeys(ui.answers).toSet() }
 
@@ -237,18 +236,40 @@ private fun FormStage(item: CatalogItem, ui: RequestUiState, vm: ServiceCatalogV
             if (ui.errors.isNotEmpty()) {
                 Text(stringResource(R.string.requests_fix_errors), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            ui.submitError?.let { e ->
-                val msg = userMessage(e)
+            if (ui.unconfirmed || ui.changedAfterSend) {
                 Text(
-                    if (e is IOException) stringResource(R.string.requests_submit_uncertain, msg) else stringResource(R.string.requests_submit_failed, msg),
-                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                    stringResource(if (ui.changedAfterSend) R.string.requests_changed_after_send else R.string.requests_submit_uncertain),
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
                 )
-            }
-            Button(onClick = vm::submit, enabled = !ui.submitting, modifier = Modifier.fillMaxWidth()) {
-                if (ui.submitting) {
-                    val d = stringResource(R.string.requests_submitting)
-                    CircularProgressIndicator(Modifier.size(18.dp).semantics { contentDescription = d }, strokeWidth = 2.dp)
-                } else Text(stringResource(R.string.requests_submit))
+                Button(
+                    onClick = {
+                        ApiClient.invalidateTicketResponses()
+                        navController.navigate(Screen.Tickets.route) {
+                            popUpTo(navController.graph.findStartDestination().id)
+                            launchSingleTop = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.requests_check_tickets)) }
+                TextButton(
+                    onClick = if (ui.changedAfterSend) vm::sendAsNew else vm::resend,
+                    enabled = !ui.submitting, modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(if (ui.changedAfterSend) R.string.requests_send_as_new else R.string.requests_send_again))
+                }
+            } else {
+                ui.submitError?.let { e ->
+                    Text(
+                        stringResource(R.string.requests_submit_failed, userMessage(e)),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Button(onClick = vm::submit, enabled = !ui.submitting, modifier = Modifier.fillMaxWidth()) {
+                    if (ui.submitting) {
+                        val d = stringResource(R.string.requests_submitting)
+                        CircularProgressIndicator(Modifier.size(18.dp).semantics { contentDescription = d }, strokeWidth = 2.dp)
+                    } else Text(stringResource(R.string.requests_submit))
+                }
             }
             Spacer(Modifier.height(24.dp))
         }

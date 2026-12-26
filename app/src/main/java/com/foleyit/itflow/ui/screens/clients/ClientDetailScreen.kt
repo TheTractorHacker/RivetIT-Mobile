@@ -1,6 +1,8 @@
 package com.foleyit.itflow.ui.screens.clients
 
+import com.foleyit.itflow.ui.components.cardListColors
 import android.content.Intent
+import com.foleyit.itflow.ui.util.userMessage
 import android.net.Uri
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -51,39 +53,32 @@ fun ClientDetailScreen(id: Int, navController: NavController) {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
                     }
+                },
+                actions = {
+                    if (clientState?.getOrNull() != null) {
+                        TextButton(onClick = { navController.navigate(Screen.CreateTicketForClient.go(id)) }) { Text("Create ticket") }
+                    }
                 }
             )
         }
     ) { padding ->
         when {
             clientState == null -> LoadingScreen()
-            clientState!!.isFailure -> ErrorScreen(clientState!!.exceptionOrNull()?.message ?: "", onRetry = ::loadClient)
+            clientState!!.isFailure -> ErrorScreen(clientState!!.exceptionOrNull()?.let { userMessage(it) } ?: "", onRetry = ::loadClient)
             else -> {
                 val client = clientState!!.getOrThrow()
                 Column(Modifier.fillMaxSize().padding(padding)) {
-                    // Client header
-                    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+                    // Department header
+                    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = MaterialTheme.shapes.extraLarge,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(56.dp)) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(client.name.first().uppercaseChar().toString(),
-                                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                }
-                            }
+                            com.foleyit.itflow.ui.components.DepartmentTile(client.name, size = 56.dp)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(client.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 client.city?.let { Text("$it${if (!client.state.isNullOrBlank()) ", ${client.state}" else ""}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
-                            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
-                                Text("${client.openTickets} open", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            }
+                            com.foleyit.itflow.ui.components.StatusTag("${client.openTickets} open", MaterialTheme.colorScheme.primary)
                         }
                     }
                     // Quick actions
@@ -146,11 +141,7 @@ private fun GradientTabIndicator(tabPositions: List<TabPosition>, selectedTabInd
             .width(indicatorWidth)
             .height(3.dp)
             .clip(MaterialTheme.shapes.small)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.inversePrimary)
-                )
-            )
+            .background(MaterialTheme.colorScheme.primary)
     )
 }
 
@@ -196,7 +187,7 @@ private fun ClientTicketsTab(clientId: Int, navController: NavController) {
     LaunchedEffect(Unit) { load() }
     when {
         state == null -> LoadingScreen()
-        state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.message ?: "", onRetry = ::load)
+        state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.let { userMessage(it) } ?: "", onRetry = ::load)
         else -> {
             val tickets = state!!.getOrThrow()
             if (tickets.isEmpty()) { EmptyScreen("No tickets", Icons.Outlined.ConfirmationNumber); return }
@@ -213,6 +204,7 @@ private fun ClientTicketsTab(clientId: Int, navController: NavController) {
 private fun TicketRow(t: TicketSummary, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth(), onClick = onClick, shape = MaterialTheme.shapes.large) {
         ListItem(
+            colors = cardListColors(),
             headlineContent = { Text(t.subject, maxLines = 1) },
             supportingContent = { Text("#${t.number} · ${t.status ?: ""}") },
             trailingContent = {
@@ -234,6 +226,7 @@ private fun ClientContactsTab(contacts: List<Contact>, context: android.content.
         items(contacts) { c ->
             Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
                 ListItem(
+                    colors = cardListColors(),
                     headlineContent = { Text(c.name, fontWeight = FontWeight.Medium) },
                     supportingContent = {
                         Column {
@@ -266,7 +259,7 @@ private fun ClientAssetsTab(clientId: Int, navController: NavController) {
     LaunchedEffect(Unit) { load() }
     when {
         state == null -> LoadingScreen()
-        state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.message ?: "", onRetry = ::load)
+        state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.let { userMessage(it) } ?: "", onRetry = ::load)
         else -> {
             val assets = state!!.getOrThrow()
             if (assets.isEmpty()) { EmptyScreen("No assets", Icons.Outlined.Devices); return }
@@ -274,6 +267,7 @@ private fun ClientAssetsTab(clientId: Int, navController: NavController) {
                 items(assets) { a ->
                     Card(modifier = Modifier.fillMaxWidth(), onClick = { navController.navigate(Screen.AssetDetail.go(a.id)) }, shape = MaterialTheme.shapes.large) {
                         ListItem(
+                            colors = cardListColors(),
                             headlineContent = { Text(a.name, fontWeight = FontWeight.Medium) },
                             supportingContent = { Text(listOfNotNull(a.make, a.model).joinToString(" ")) },
                             trailingContent = {
@@ -299,7 +293,7 @@ private fun ClientLocationsTab(clientId: Int, context: android.content.Context) 
     LaunchedEffect(Unit) { load() }
     when {
         state == null -> LoadingScreen()
-        state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.message ?: "", onRetry = ::load)
+        state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.let { userMessage(it) } ?: "", onRetry = ::load)
         else -> {
             val locs = state!!.getOrThrow()
             if (locs.isEmpty()) { EmptyScreen("No locations", Icons.Outlined.LocationOn); return }
@@ -386,7 +380,7 @@ private fun ClientCredentialsTab(clientId: Int, navController: NavController) {
     // Only reaches here after biometric success
     when {
         state == null -> LoadingScreen()
-        state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.message ?: "", onRetry = ::load)
+        state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.let { userMessage(it) } ?: "", onRetry = ::load)
         else -> {
             val creds = state!!.getOrThrow()
             if (creds.isEmpty()) { EmptyScreen("No credentials", Icons.Outlined.Lock); return }
@@ -394,6 +388,7 @@ private fun ClientCredentialsTab(clientId: Int, navController: NavController) {
                 items(creds) { c ->
                     Card(modifier = Modifier.fillMaxWidth(), onClick = { navController.navigate(Screen.CredDetail.go(c.id)) }, shape = MaterialTheme.shapes.large) {
                         ListItem(
+                            colors = cardListColors(),
                             headlineContent = { Text(c.name, fontWeight = FontWeight.Medium) },
                             supportingContent = c.uri?.takeIf { it.isNotBlank() }?.let { uri -> { Text(uri, maxLines = 1) } },
                             leadingContent = { Icon(Icons.Outlined.Lock, null,
@@ -415,7 +410,7 @@ private fun ClientContractsTab(clientId: Int, navController: NavController) {
     LaunchedEffect(Unit) { load() }
     when {
         state == null -> LoadingScreen()
-        state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.message ?: "", onRetry = ::load)
+        state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.let { userMessage(it) } ?: "", onRetry = ::load)
         else -> {
             val contracts = state!!.getOrThrow()
             if (contracts.isEmpty()) { EmptyScreen("No contracts", Icons.Outlined.Description); return }
@@ -426,6 +421,7 @@ private fun ClientContractsTab(clientId: Int, navController: NavController) {
                         onClick = { navController.navigate(Screen.ContractDetail.go(c.id)) }
                     ) {
                         ListItem(
+                            colors = cardListColors(),
                             headlineContent = { Text(c.name ?: "", fontWeight = FontWeight.Medium) },
                             supportingContent = { Text("${c.type ?: ""} · ${c.status ?: ""}") },
                             leadingContent = { Icon(Icons.Outlined.Description, null,
@@ -447,7 +443,7 @@ private fun ClientFilesTab(clientId: Int, navController: NavController) {
     LaunchedEffect(Unit) { load() }
     when {
         state == null -> LoadingScreen()
-        state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.message ?: "", onRetry = ::load)
+        state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.let { userMessage(it) } ?: "", onRetry = ::load)
         else -> {
             val files = state!!.getOrThrow()
             if (files.isEmpty()) { EmptyScreen("No signed forms yet", Icons.Outlined.Description); return }
@@ -459,6 +455,7 @@ private fun ClientFilesTab(clientId: Int, navController: NavController) {
                         shape = MaterialTheme.shapes.large
                     ) {
                         ListItem(
+                            colors = cardListColors(),
                             headlineContent = { Text("Outtake Form · #${f.ticketNumber}", fontWeight = FontWeight.Medium) },
                             supportingContent = {
                                 Column {

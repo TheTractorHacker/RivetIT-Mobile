@@ -1,10 +1,10 @@
 package com.foleyit.itflow.ui.util
 
+import com.foleyit.itflow.data.api.ApiErrorBody
 import com.google.gson.Gson
 import retrofit2.HttpException
 import java.io.IOException
 
-private data class ApiErrorBody(val error: String?)
 private val gson = Gson()
 
 /**
@@ -14,7 +14,7 @@ private val gson = Gson()
  * instead, since they can leak backend/network internals.
  */
 fun userMessage(e: Throwable): String = when (e) {
-    is HttpException -> {
+    is HttpException -> if (e.code() == 429) rateLimitMessage(retryAfterSeconds(e)) else {
         val backendMessage = try {
             e.response()?.errorBody()?.string()
                 ?.let { gson.fromJson(it, ApiErrorBody::class.java)?.error }
@@ -23,6 +23,7 @@ fun userMessage(e: Throwable): String = when (e) {
             401 -> "Your session has expired. Please sign in again."
             403 -> "You don't have permission to do this."
             404 -> "Not found."
+            413 -> "The server rejected this upload as too large. Try a smaller file."
             in 500..599 -> "The server ran into a problem. Please try again."
             else -> "Something went wrong. Please try again."
         }

@@ -31,10 +31,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.foleyit.itflow.ui.navigation.BottomNavItem
 import com.foleyit.itflow.ui.navigation.Screen
+import com.foleyit.itflow.ui.theme.Amber
+import com.foleyit.itflow.ui.theme.OnAmber
+import com.foleyit.itflow.ui.theme.deep
 
 /**
  * RivetIT's R mark, shared by the app bar and authentication screens. Its small accent dot
@@ -74,6 +78,37 @@ val BrandTileShape: RoundedCornerShape = RoundedCornerShape(
 /** Gradient brand tile (primary -> inversePrimary, 135deg) containing the [RivetItLogoMark]. */
 @Composable
 fun BrandMark(size: Dp, modifier: Modifier = Modifier) {
+    // The connected server's uploaded company logo replaces the product mark; no logo (or an older server)
+    // keeps the RivetIT tile below. While the cached identity loads we draw nothing, never the wrong brand.
+    val brand = com.foleyit.itflow.ui.branding.LocalCompanyBranding.current
+    if (brand.loading) { Box(modifier.size(size)); return }
+    brand.bitmap?.let { logo ->
+        Box(
+            modifier.height(size).widthIn(max = size * 2.6f)
+                .clip(RoundedCornerShape(size * 0.26f)).background(Color.White).padding(size * 0.08f),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.foundation.Image(
+                logo.asImageBitmap(), brand.name, Modifier.fillMaxHeight(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            )
+        }
+        return
+    }
+    if (brand.fromServer) {
+        // Connected to a server with no (or unreadable) logo: the company's own initial, not our mark.
+        Box(
+            modifier.size(size).clip(BrandTileShape).background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.Text(
+                brand.name.trim().take(1).uppercase().ifEmpty { "?" },
+                color = MaterialTheme.colorScheme.onPrimary,
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = (size.value * 0.45f).sp),
+            )
+        }
+        return
+    }
     Box(
         modifier
             .size(size)
@@ -232,6 +267,10 @@ fun AppDrawerContent(
 
             if (capabilities.canView(com.foleyit.itflow.data.Capabilities.SUPPORT)) {
                 NavigationDrawerItem(
+                    label = { Text("Appointments") }, icon = { DrawerLeadingIcon(Icons.Outlined.CalendarMonth) },
+                    selected = false, onClick = { onNavigate(Screen.Appointments.route) }, modifier = DrawerItemPadding,
+                )
+                NavigationDrawerItem(
                     label = { Text("Projects") }, icon = { DrawerLeadingIcon(Icons.Outlined.AccountTree) },
                     selected = false, onClick = { onNavigate(Screen.Projects.route) }, modifier = DrawerItemPadding,
                 )
@@ -293,45 +332,54 @@ fun AppDrawerContent(
 }
 
 /**
- * Floating rounded bottom nav bar — replaces the M3 default tonal-pill `NavigationBar`
- * ("the pill is not it"). 64dp tall, inset 10dp from the sides/bottom, `surfaceContainerHigh`,
- * elevation level 2. Selected item gets a filled icon (unselected = outlined), a bold label,
- * and a small gradient underline bar instead of a background pill.
+ * The floating dock: the palette's deep shade, two tabs each side of the amber create button.
+ * [onCreate] is null for logins that may not create anything.
  */
 @Composable
 fun FloatingBottomNavBar(
     items: List<BottomNavItem>,
     isSelected: (BottomNavItem) -> Boolean,
     onSelect: (String) -> Unit,
+    onCreate: (() -> Unit)? = null,
+    badgeFor: (BottomNavItem) -> Int = { 0 },
 ) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-    Surface(
-        modifier = Modifier
-            .widthIn(max = 600.dp)
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 10.dp)
-            .height(64.dp),
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 2.dp,
-        shadowElevation = 3.dp,
-    ) {
-        Row(
-            Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
+        Surface(
+            modifier = Modifier
+                .navigationBarsPadding() // keep the dock (and its labels) clear of the gesture handle
+                .widthIn(max = 600.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .height(70.dp),
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.deep(),
+            shadowElevation = 8.dp,
         ) {
-            items.forEach { item ->
-                FloatingNavItem(item, isSelected(item)) { onSelect(item.screen.route) }
+            Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val before = (items.size + 1) / 2
+                items.take(before).forEach { FloatingNavItem(it, isSelected(it), badgeFor(it)) { onSelect(it.screen.route) } }
+                if (onCreate != null) {
+                    Surface(
+                        onClick = onCreate,
+                        shape = RoundedCornerShape(18.dp),
+                        color = Amber,
+                        contentColor = OnAmber,
+                        modifier = Modifier.padding(horizontal = 4.dp).size(52.dp).pressScale(),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.Add, "Create", Modifier.size(28.dp))
+                        }
+                    }
+                }
+                items.drop(before).forEach { FloatingNavItem(it, isSelected(it), badgeFor(it)) { onSelect(it.screen.route) } }
             }
         }
-    }
     }
 }
 
 @Composable
-private fun RowScope.FloatingNavItem(item: BottomNavItem, selected: Boolean, onClick: () -> Unit) {
-    val contentColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+private fun RowScope.FloatingNavItem(item: BottomNavItem, selected: Boolean, badge: Int, onClick: () -> Unit) {
+    val contentColor = if (selected) Color.White else Color.White.copy(alpha = 0.68f)
     Column(
         modifier = Modifier
             .fillMaxHeight()
@@ -342,40 +390,30 @@ private fun RowScope.FloatingNavItem(item: BottomNavItem, selected: Boolean, onC
                 indication = null,
                 onClick = onClick,
             )
-            .pressScale()
-            .padding(vertical = 8.dp),
+            .pressScale(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            if (selected) item.selectedIcon else item.icon, item.accessibilityLabel,
-            tint = contentColor, modifier = Modifier.size(24.dp),
-        )
+        Box(
+            Modifier.size(width = 44.dp, height = 28.dp).clip(RoundedCornerShape(14.dp))
+                .background(if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (selected) item.selectedIcon else item.icon, item.accessibilityLabel,
+                tint = contentColor, modifier = Modifier.size(22.dp),
+            )
+            if (badge > 0) UnreadDot(Modifier.align(Alignment.TopEnd).padding(end = 6.dp))
+        }
         Spacer(Modifier.height(2.dp))
-        // The bar is a fixed 64dp tall with five equal slots, so its labels stop scaling past 130% text size
-        // (the accessibility label on the icon still carries the full name). Beyond that they clipped and ran together.
+        // Fixed-height dock: labels stop scaling past 130% text size (the icon still carries the full name).
         val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
         val labelSize = (MaterialTheme.typography.labelSmall.fontSize.value * minOf(fontScale, 1.3f) / fontScale).sp
         Text(
             item.label, style = MaterialTheme.typography.labelSmall.copy(fontSize = labelSize),
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = contentColor,
             maxLines = 1,
-        )
-        Spacer(Modifier.height(2.dp))
-        Box(
-            Modifier
-                .size(width = 16.dp, height = 3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(
-                    if (selected) {
-                        Brush.horizontalGradient(
-                            listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.inversePrimary)
-                        )
-                    } else {
-                        Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
-                    }
-                )
         )
     }
 }

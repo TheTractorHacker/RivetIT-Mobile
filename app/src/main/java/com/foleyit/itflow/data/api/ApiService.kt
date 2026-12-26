@@ -96,6 +96,15 @@ interface ApiService {
     @POST("crash-reports")
     suspend fun reportCrash(@Body body: CrashReportRequest): Map<String, Boolean>
 
+    // Reply with files in one request: the reply and its attachments are confirmed together.
+    @Multipart
+    @POST("tickets/{id}/reply")
+    suspend fun addReplyWithFiles(
+        @Path("id") id: Int,
+        @PartMap fields: Map<String, @JvmSuppressWildcards okhttp3.RequestBody>,
+        @Part files: List<MultipartBody.Part>
+    ): ReplyWithFilesResult
+
     // Ticket attachment upload
     @Multipart
     @POST("tickets/{id}/attachments")
@@ -119,6 +128,8 @@ interface ApiService {
     ): TicketsResponse
 
     // Ticket live chat
+    // Polled every 1.5 s: a cached copy would hide new messages (and our own just-sent one) for minutes.
+    @Headers("Cache-Control: no-store")
     @GET("tickets/{id}/chat")
     suspend fun getChatMessages(@Path("id") id: Int, @Query("since_id") sinceId: Int = 0): ChatMessagesResponse
 
@@ -167,6 +178,14 @@ interface ApiService {
     @POST("tickets/{id}/time")
     suspend fun logTime(@Path("id") id: Int, @Body req: LogTimeRequest)
 
+    // Contacts (searchable, optionally limited to one department)
+    @GET("contacts")
+    suspend fun getContacts(
+        @Query("client_id") clientId: Int? = null,
+        @Query("search") search: String = "",
+        @Query("limit") limit: Int = 50
+    ): ContactsResponse
+
     // Clients
     @GET("clients")
     suspend fun getClients(
@@ -183,7 +202,8 @@ interface ApiService {
     suspend fun getAssets(
         @Query("search") search: String = "",
         @Query("page") page: Int = 1,
-        @Query("type") type: String = ""
+        @Query("type") type: String = "",
+        @Query("client_id") clientId: Int? = null
     ): AssetsResponse
 
     @GET("assets/types")
@@ -209,6 +229,41 @@ interface ApiService {
 
     @POST("tasks/{id}/toggle")
     suspend fun toggleTask(@Path("id") id: Int): ProjectTask
+
+    @Headers("Cache-Control: no-store")
+    @GET("tasks/{id}")
+    suspend fun getTask(@Path("id") id: Int): ProjectTask
+
+    /** Only the fields sent change (RivetIT 26.10.80); status is one of To Do / In Progress / Blocked / Done. */
+    @PATCH("tasks/{id}")
+    suspend fun updateTask(@Path("id") id: Int, @Body body: Map<String, @JvmSuppressWildcards Any>): ProjectTask
+
+    @Headers("Cache-Control: no-store")
+    @GET("tasks/{id}/checklist")
+    suspend fun getTaskChecklist(@Path("id") id: Int): TaskChecklistResponse
+
+    @POST("tasks/{id}/checklist")
+    suspend fun addTaskChecklistItem(@Path("id") id: Int, @Body body: Map<String, String>): TaskChecklistItem
+
+    @PATCH("tasks/{id}/checklist/{itemId}")
+    suspend fun updateTaskChecklistItem(
+        @Path("id") id: Int, @Path("itemId") itemId: Int,
+        @Body body: Map<String, @JvmSuppressWildcards Any>
+    ): TaskChecklistItem
+
+    @Headers("Cache-Control: no-store")
+    @GET("tasks/{id}/subtasks")
+    suspend fun getTaskSubtasks(@Path("id") id: Int): TaskSubtasksResponse
+
+    @POST("tasks/{id}/subtasks")
+    suspend fun addTaskSubtask(@Path("id") id: Int, @Body body: Map<String, String>): ProjectTask
+
+    @Headers("Cache-Control: no-store")
+    @GET("tasks/{id}/comments")
+    suspend fun getTaskComments(@Path("id") id: Int): TaskCommentsResponse
+
+    @POST("tasks/{id}/comments")
+    suspend fun addTaskComment(@Path("id") id: Int, @Body body: Map<String, String>): Map<String, Int>
 
     @POST("milestones/{id}/toggle")
     suspend fun toggleMilestone(@Path("id") id: Int): ProjectMilestone
@@ -293,12 +348,15 @@ interface ApiService {
     @GET("me")
     suspend fun getProfile(): UserProfile
 
+    // A wrong current password answers 401; that must show an error, not sign the user out.
+    @Headers("${ApiClient.KEEP_SESSION_ON_401}: 1")
     @PUT("me")
     suspend fun updateProfile(@Body body: UpdateProfileRequest)
 
     @PUT("me")
     suspend fun registerFcmToken(@Body body: FcmTokenRequest)
 
+    @Headers("${ApiClient.KEEP_SESSION_ON_401}: 1")
     @PUT("me")
     suspend fun registerBiometricKey(@Body body: BiometricKeyRequest)
 
@@ -365,45 +423,29 @@ interface ApiService {
     @POST("alerts")
     suspend fun actOnAlert(@Body body: AlertActionRequest)
 
-    // ── Approvals, service requests, workflow tasks, ticket attachments ──────────────────────────────
+    // ── Approvals, service requests, workflow tasks ──────────────────────────────
     // Responses are read as raw JSON and mapped by FeatureParsers, which tolerates nulls and unknown keys.
     // Personal or per-user data is requested with no-store so it is never written to the disk cache.
 
-    @GET("approvals.php")
+    @GET("approvals")
     @Headers("Cache-Control: no-store")
     suspend fun getApprovals(): JsonObject
 
-    @POST("approvals.php")
+    @POST("approvals")
     suspend fun decideApproval(@Body body: JsonObject): JsonObject
 
-    @GET("service_catalog.php")
+    @GET("service_catalog")
     suspend fun getServiceCatalog(): JsonObject
 
-    @POST("service_catalog.php")
+    @POST("service_catalog")
     suspend fun submitCatalogRequest(@Body body: JsonObject): JsonObject
 
-    @GET("workflow_tasks.php")
+    @GET("workflow_tasks")
     @Headers("Cache-Control: no-store")
     suspend fun getWorkflowTasks(@Query("scope") scope: String = "mine"): JsonObject
 
-    @POST("workflow_tasks.php")
+    @POST("workflow_tasks")
     suspend fun actOnWorkflowTask(@Body body: JsonObject): JsonObject
-
-    @GET("ticket_attachments.php")
-    @Headers("Cache-Control: no-store")
-    suspend fun getTicketAttachments(@Query("ticket_id") ticketId: Int): JsonObject
-
-    @Streaming
-    @GET("ticket_attachments.php")
-    @Headers("Cache-Control: no-store")
-    suspend fun downloadTicketAttachment(@Query("id") id: Int, @Query("download") download: Int = 1): ResponseBody
-
-    @Multipart
-    @POST("ticket_attachments.php")
-    suspend fun uploadTicketAttachment(
-        @Part("ticket_id") ticketId: RequestBody,
-        @Part file: MultipartBody.Part,
-    ): JsonObject
 }
 
 // Extension helpers

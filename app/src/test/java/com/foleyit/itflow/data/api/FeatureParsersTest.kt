@@ -147,17 +147,4 @@ class FeatureParsersTest {
         val r = FeatureParsers.tasks(obj("""{"items":[{"id":1,"status":"running"},{"id":2,"status":"rejected"}]}"""))
         assertEquals(listOf(TaskStatus.RUNNING, TaskStatus.REJECTED), r.items.map { it.status })
     }
-
-    // ── attachments ──
-
-    @Test fun `attachments`() {
-        val list = FeatureParsers.attachments(obj("""
-          {"items":[{"id":4,"name":"a.pdf","size":1234,"mime":"application/pdf","created_at":"2026-10-05 10:00:00","uploaded_by":"Bob","x":1},
-                    {"id":5,"name":null,"size":null,"mime":null,"created_at":null,"uploaded_by":null},{"name":"no id"}]}
-        """))
-        assertEquals(2, list.size)
-        assertEquals(TicketAttachment(4, "a.pdf", 1234L, "application/pdf", "2026-10-05 10:00:00", "Bob"), list[0])
-        assertEquals(TicketAttachment(5, "", 0L, "", null, null), list[1])
-        assertTrue(FeatureParsers.attachments(obj("{}")).isEmpty())
-    }
 }

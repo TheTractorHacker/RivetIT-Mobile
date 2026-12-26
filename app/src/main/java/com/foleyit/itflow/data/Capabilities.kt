@@ -15,17 +15,21 @@ data class Capabilities(
     val permissions: Map<String, Int>? = null,
     /** `/me` `limited`: a module-only or otherwise restricted login that must not see approvals, requests or tasks. */
     val limited: Boolean = false,
+    /** Features whose endpoint the server answered 404 for: an older server, so their entries are hidden. */
+    val missing: Set<Feature> = emptySet(),
 ) {
+    enum class Feature { APPROVALS, REQUESTS, TASKS }
+
 
     fun canView(module: String): Boolean = level(module) >= 1
     fun canWrite(module: String): Boolean = level(module) >= 2
 
     /** Approvals and workflow tasks: any full (non-limited) login; the server answers 403 to a non-approver. */
-    fun canUseApprovals(): Boolean = !limited
-    fun canUseTasks(): Boolean = !limited
+    fun canUseApprovals(): Boolean = !limited && Feature.APPROVALS !in missing
+    fun canUseTasks(): Boolean = !limited && Feature.TASKS !in missing
 
     /** Filing a request creates a ticket, so it needs the same right as creating one. */
-    fun canRequest(): Boolean = !limited && canWrite(SUPPORT)
+    fun canRequest(): Boolean = !limited && canWrite(SUPPORT) && Feature.REQUESTS !in missing
 
     private fun level(module: String): Int = when {
         isAdmin || permissions == null -> FULL

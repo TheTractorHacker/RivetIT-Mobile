@@ -14,6 +14,8 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
 sealed interface TaskEvent {
+    /** No clear answer from the server: the list is being refreshed. */
+    data object Unconfirmed : TaskEvent
     data class Completed(val status: String?) : TaskEvent
     data class Skipped(val status: String?) : TaskEvent
     data class Failed(val error: Throwable) : TaskEvent
@@ -91,7 +93,13 @@ class TasksViewModel(
                     _events.trySend(TaskEvent.Changed)
                     refresh()
                 } else {
-                    _events.trySend(TaskEvent.Failed(e))
+                    if (outcomeUnclear(e)) {
+                        // It may have gone through: reload rather than call it a failure.
+                        _events.trySend(TaskEvent.Unconfirmed)
+                        refresh()
+                    } else {
+                        _events.trySend(TaskEvent.Failed(e))
+                    }
                 }
             } finally {
                 _state.update { it.copy(acting = it.acting - task.id) }

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.foleyit.itflow.data.api.ApiClient
 import com.foleyit.itflow.data.api.ClientsResponse
+import com.foleyit.itflow.data.api.ContactsResponse
 import com.foleyit.itflow.data.api.CreateTicketRequest
 import com.foleyit.itflow.data.api.TicketCategory
 import com.foleyit.itflow.ui.components.SectionLabel
@@ -39,7 +40,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CreateTicketScreen(navController: NavController) {
+fun CreateTicketScreen(navController: NavController, presetAssetId: Int = 0, presetClientId: Int = 0) {
     var subject by rememberSaveable { mutableStateOf("") }
     var details by rememberSaveable { mutableStateOf("") }
     var priority by rememberSaveable { mutableStateOf("low") }
@@ -47,19 +48,32 @@ fun CreateTicketScreen(navController: NavController) {
     var selectedClientName by rememberSaveable { mutableStateOf("") }
     var clients by remember { mutableStateOf<Result<ClientsResponse>?>(null) }
     var clientSearch by remember { mutableStateOf("") }
+    var selectedContactId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selectedContactName by rememberSaveable { mutableStateOf("") }
+    var contacts by remember { mutableStateOf<Result<ContactsResponse>?>(null) }
+    var contactSearch by remember { mutableStateOf("") }
+    var contactLoadAttempt by remember { mutableIntStateOf(0) }
+    var showContactPicker by remember { mutableStateOf(false) }
     var clientLoadAttempt by remember { mutableIntStateOf(0) }
     var showClientPicker by remember { mutableStateOf(false) }
     var categories by remember { mutableStateOf<Result<List<TicketCategory>>?>(null) }
     var categoryLoadAttempt by remember { mutableIntStateOf(0) }
     var selectedCategoryId by rememberSaveable { mutableStateOf<Int?>(null) }
     var showCategoryPicker by remember { mutableStateOf(false) }
+    var selectedAssetId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selectedAssetName by rememberSaveable { mutableStateOf("") }
+    var assets by remember { mutableStateOf<Result<com.foleyit.itflow.data.api.AssetsResponse>?>(null) }
+    var assetSearch by remember { mutableStateOf("") }
+    var assetLoadAttempt by remember { mutableIntStateOf(0) }
+    var showAssetPicker by remember { mutableStateOf(false) }
+    var presetLoaded by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showDiscardConfirm by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val hasDraft = subject.isNotBlank() || details.isNotBlank() || priority != "low" ||
-        selectedClientId != null || selectedCategoryId != null
+        selectedClientId != null || selectedCategoryId != null || selectedContactId != null || selectedAssetId != null
 
     fun goBack() {
         if (saving) return
@@ -79,6 +93,48 @@ fun CreateTicketScreen(navController: NavController) {
             },
             dismissButton = { TextButton(onClick = { showDiscardConfirm = false }) { Text("Keep editing") } }
         )
+    }
+
+    LaunchedEffect(showContactPicker, contactSearch, contactLoadAttempt, selectedClientId) {
+        if (!showContactPicker) return@LaunchedEffect
+        contacts = null
+        if (contactSearch.isNotBlank()) delay(250)
+        contacts = try {
+            Result.success(ApiClient.service().getContacts(clientId = selectedClientId, search = contactSearch.trim()))
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
+    }
+
+    // Opened from a department ("Create ticket" on the department screen): fill in the department.
+    LaunchedEffect(presetClientId) {
+        if (presetClientId <= 0 || selectedClientId != null) return@LaunchedEffect
+        try {
+            val c = ApiClient.service().getClient(presetClientId)
+            selectedClientId = c.id; selectedClientName = c.name
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            error = "Could not load the department: ${userMessage(e)}"
+        }
+    }
+
+    // Opened from an asset ("Create ticket" on the asset screen): fill in the asset and its department.
+    LaunchedEffect(presetAssetId) {
+        if (presetAssetId <= 0 || presetLoaded) return@LaunchedEffect
+        try {
+            val a = ApiClient.service().getAsset(presetAssetId)
+            selectedAssetId = a.id; selectedAssetName = a.name
+            if (a.clientId != null) { selectedClientId = a.clientId; selectedClientName = a.client.orEmpty() }
+            presetLoaded = true
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            error = "Could not load the asset: ${userMessage(e)}"
+        }
+    }
+
+    LaunchedEffect(showAssetPicker, assetSearch, assetLoadAttempt, selectedClientId) {
+        if (!showAssetPicker) return@LaunchedEffect
+        assets = null
+        if (assetSearch.isNotBlank()) delay(250)
+        assets = try {
+            Result.success(ApiClient.service().getAssets(search = assetSearch.trim(), page = 1, clientId = selectedClientId))
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
     }
 
     LaunchedEffect(showClientPicker, clientSearch, clientLoadAttempt) {
@@ -104,6 +160,10 @@ fun CreateTicketScreen(navController: NavController) {
         }
     }
 
+    // The inline message sits at the bottom of a scrollable form, below the visible area on most phones,
+    // so surface every error in the snackbar above the Create button as well.
+    LaunchedEffect(error) { error?.let { snackbar.showSnackbar(it) } }
+
     fun submit() {
         if (saving) return
         if (subject.isBlank()) { error = "Subject required"; return }
@@ -116,14 +176,16 @@ fun CreateTicketScreen(navController: NavController) {
                         details = details.trim(),
                         clientId = selectedClientId,
                         priority = priority,
-                        categoryId = selectedCategoryId
+                        categoryId = selectedCategoryId,
+                        contactId = selectedContactId,
+                        assetId = selectedAssetId
                     )
                 )
                 val ticketId = created["id"]?.takeIf { it > 0 }
                     ?: throw IllegalStateException("Server did not return a ticket ID")
                 ApiClient.invalidateTicketResponses()
                 navController.navigate(Screen.TicketDetail.go(ticketId)) {
-                    popUpTo(Screen.CreateTicket.route) { inclusive = true }
+                    popUpTo(navController.currentBackStackEntry?.destination?.route ?: Screen.CreateTicket.route) { inclusive = true }
                 }
             } catch (e: Exception) {
                 error = "Could not confirm ticket creation. Check Tickets before trying again: ${userMessage(e)}"
@@ -147,7 +209,7 @@ fun CreateTicketScreen(navController: NavController) {
                     modifier = Modifier.fillMaxWidth(), singleLine = true
                 )
                 Spacer(Modifier.height(8.dp))
-                Surface(onClick = { selectedClientId = null; selectedClientName = ""; showClientPicker = false },
+                Surface(onClick = { selectedClientId = null; selectedClientName = ""; selectedContactId = null; selectedContactName = ""; selectedAssetId = null; selectedAssetName = ""; showClientPicker = false },
                     modifier = Modifier.fillMaxWidth()) {
                     Text("— No Department —", Modifier.padding(16.dp),
                         color = MaterialTheme.colorScheme.outline)
@@ -166,6 +228,7 @@ fun CreateTicketScreen(navController: NavController) {
                         LazyColumn(Modifier.heightIn(max = 480.dp)) {
                             items(response.data, key = { it.id }) { c ->
                                 Surface(onClick = {
+                                    if (selectedClientId != c.id) { selectedContactId = null; selectedContactName = ""; selectedAssetId = null; selectedAssetName = "" }
                                     selectedClientId = c.id; selectedClientName = c.name; showClientPicker = false
                                 }, modifier = Modifier.fillMaxWidth()) {
                                     Text(c.name, Modifier.padding(16.dp))
@@ -177,6 +240,129 @@ fun CreateTicketScreen(navController: NavController) {
                             Text("Search by name to find more departments.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showContactPicker) {
+        ModalBottomSheet(
+            onDismissRequest = { showContactPicker = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(Modifier.heightIn(max = 600.dp).padding(16.dp).navigationBarsPadding()) {
+                Text("Select Contact", style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = contactSearch, onValueChange = { contactSearch = it },
+                    label = { Text("Search contacts") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true
+                )
+                Spacer(Modifier.height(8.dp))
+                Surface(onClick = { selectedContactId = null; selectedContactName = ""; showContactPicker = false },
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text(if (selectedClientId != null) "— Use primary contact —" else "— No Contact —",
+                        Modifier.padding(16.dp), color = MaterialTheme.colorScheme.outline)
+                }
+                HorizontalDivider()
+                when {
+                    contacts == null -> CircularProgressIndicator(Modifier.padding(16.dp).size(24.dp))
+                    contacts!!.isFailure -> {
+                        Text("Could not load contacts: ${userMessage(contacts!!.exceptionOrNull()!!)}",
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { contacts = null; contactLoadAttempt++ }) { Text("Retry") }
+                    }
+                    else -> {
+                        val response = contacts!!.getOrThrow()
+                        if (response.data.isEmpty()) Text("No contacts found", Modifier.padding(16.dp))
+                        LazyColumn(Modifier.heightIn(max = 480.dp)) {
+                            items(response.data, key = { it.id }) { c ->
+                                Surface(onClick = {
+                                    selectedContactId = c.id; selectedContactName = c.name; showContactPicker = false
+                                    // Picking a contact from an unfiltered search also fills in their department.
+                                    if (selectedClientId == null && c.clientId != null) {
+                                        selectedClientId = c.clientId; selectedClientName = c.client.orEmpty()
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        Text(c.name)
+                                        val sub = listOfNotNull(c.email?.takeIf { it.isNotBlank() }, c.client?.takeIf { selectedClientId == null && it.isNotBlank() })
+                                        if (sub.isNotEmpty()) Text(sub.joinToString(" · "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                HorizontalDivider()
+                            }
+                        }
+                        if (response.total > response.data.size) {
+                            Text("Search by name or email to find more contacts.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAssetPicker) {
+        ModalBottomSheet(
+            onDismissRequest = { showAssetPicker = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(Modifier.heightIn(max = 600.dp).padding(16.dp).navigationBarsPadding()) {
+                Text("Select Asset", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(if (selectedClientId != null) "Assets of ${selectedClientName.ifBlank { "this department" }}" else "All assets (picking one also sets the department)",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = assetSearch, onValueChange = { assetSearch = it },
+                    label = { Text("Search assets") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true
+                )
+                Spacer(Modifier.height(8.dp))
+                Surface(onClick = { selectedAssetId = null; selectedAssetName = ""; showAssetPicker = false }, modifier = Modifier.fillMaxWidth()) {
+                    Text("— No Asset —", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.outline)
+                }
+                HorizontalDivider()
+                when {
+                    assets == null -> CircularProgressIndicator(Modifier.padding(16.dp).size(24.dp))
+                    assets!!.isFailure -> {
+                        Text("Could not load assets: ${userMessage(assets!!.exceptionOrNull()!!)}",
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { assets = null; assetLoadAttempt++ }) { Text("Retry") }
+                    }
+                    else -> {
+                        val response = assets!!.getOrThrow()
+                        if (response.data.isEmpty()) Text("No assets found", Modifier.padding(16.dp))
+                        LazyColumn(Modifier.heightIn(max = 480.dp)) {
+                            items(response.data, key = { it.id }) { a ->
+                                Surface(onClick = {
+                                    // An asset belongs to one department: choosing it sets the department too.
+                                    if (a.clientId != null && selectedClientId != a.clientId) {
+                                        selectedClientId = a.clientId; selectedClientName = a.client.orEmpty()
+                                        selectedContactId = null; selectedContactName = ""
+                                    }
+                                    selectedAssetId = a.id; selectedAssetName = a.name; showAssetPicker = false
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        Text(a.name)
+                                        val sub = listOfNotNull(a.type, a.client.takeIf { selectedClientId == null }).filter { it.isNotBlank() }.joinToString(" · ")
+                                        if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                                    }
+                                }
+                                HorizontalDivider()
+                            }
+                        }
+                        if (response.total > response.data.size) {
+                            Text("Search by name to find more assets.", style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outline)
                         }
                     }
                 }
@@ -269,20 +455,15 @@ fun CreateTicketScreen(navController: NavController) {
         ) {
             // Intro row
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val gradient = Brush.linearGradient(
-                    listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.inversePrimary),
-                    start = Offset.Zero,
-                    end = Offset.Infinite
-                )
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .background(gradient, MaterialTheme.shapes.small),
+                        .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.medium),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Outlined.ConfirmationNumber, null,
-                        tint = Color.White,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -338,6 +519,55 @@ fun CreateTicketScreen(navController: NavController) {
                                 Text(
                                     selectedClientName.ifBlank { "Select department (optional)" },
                                     color = if (selectedClientName.isBlank()) MaterialTheme.colorScheme.outline
+                                            else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.outline)
+                            }
+                        }
+                    }
+                    Column(
+                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SectionLabel("Asset")
+                        Surface(
+                            onClick = { assetSearch = ""; showAssetPicker = true },
+                            enabled = selectedClientId != null,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest
+                        ) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Devices, null, tint = MaterialTheme.colorScheme.outline)
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    selectedAssetName.ifBlank { if (selectedClientId == null) "Choose a department first" else "Link an asset (optional)" },
+                                    color = if (selectedAssetName.isBlank()) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.outline)
+                            }
+                        }
+                    }
+                    Column(
+                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SectionLabel("Contact")
+                        Surface(
+                            onClick = { contactSearch = ""; showContactPicker = true },
+                            enabled = selectedClientId != null,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest
+                        ) {
+                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.outline)
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    selectedContactName.ifBlank { if (selectedClientId != null) "Primary contact (tap to search)" else "Choose a department first" },
+                                    color = if (selectedContactName.isBlank()) MaterialTheme.colorScheme.outline
                                             else MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.weight(1f)
                                 )

@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.foleyit.itflow.ui.components.FabClearance
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavController
 import com.foleyit.itflow.ui.util.addAppointmentToCalendar
@@ -51,9 +52,19 @@ fun AppointmentsScreen(navController: NavController) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
+    // Switching the When/Mine chips mid-request must drop the older call, otherwise a slow earlier
+    // response can overwrite the list for the filter that is now selected.
+    var loadJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun load() {
-        scope.launch {
-            state = runCatching { ApiClient.service().getAppointments(when_, if (mineOnly) 1 else 0) }
+        loadJob?.cancel()
+        loadJob = scope.launch {
+            state = try {
+                Result.success(ApiClient.service().getAppointments(when_, if (mineOnly) 1 else 0))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
         }
     }
     LaunchedEffect(when_, mineOnly) { load() }
@@ -116,7 +127,7 @@ fun AppointmentsScreen(navController: NavController) {
                     )
                 } else {
                     LazyColumn(
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = FabClearance),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(appts) { appt ->

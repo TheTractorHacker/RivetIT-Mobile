@@ -5,7 +5,7 @@
     <!-- Navigation -->
     <string name="nav_approvals">Approvals</string>
     <string name="nav_new_request">New request</string>
-    <string name="nav_my_tasks">My tasks</string>
+    <string name="nav_my_tasks">Workflow tasks</string>
     <string name="nav_approvals_badge">%1$d waiting</string>
     <string name="nav_tasks_badge">%1$d overdue</string>
     <string name="menu_open_description">Menu, items need attention</string>
@@ -77,7 +77,14 @@
     <string name="requests_err_choice">Choose one of the options</string>
     <string name="requests_fix_errors">Check the highlighted fields</string>
     <string name="requests_submit_failed">Could not submit: %1$s</string>
-    <string name="requests_submit_uncertain">Could not confirm the request was sent. Check your tickets before trying again. %1$s</string>
+    <string name="requests_submit_uncertain">This may have gone through. Check your tickets before sending it again.</string>
+    <string name="requests_changed_after_send">You changed the answers, and the earlier version may already be a ticket. Sending this creates a second request.</string>
+    <string name="requests_send_as_new">Send as a new request</string>
+    <string name="requests_check_tickets">Check my tickets</string>
+    <string name="requests_send_again">I checked, send it again</string>
+    <string name="approvals_unconfirmed">That may have gone through. Check the list before trying again.</string>
+    <string name="tasks_unconfirmed">That may have gone through. Check the list before trying again.</string>
+    <string name="tasks_unconfirmed_offline">That may have gone through, and the list couldn\'t be refreshed. Check it when you\'re back online before trying again.</string>
     <string name="requests_created">Request created</string>
     <string name="requests_created_body">Your request was submitted and a ticket was opened.</string>
     <string name="requests_pending">Waiting for approval</string>
@@ -87,7 +94,7 @@
     <string name="date_picker_ok">OK</string>
 
     <!-- Tasks -->
-    <string name="tasks_title">My tasks</string>
+    <string name="tasks_title">Workflow tasks</string>
     <string name="tasks_empty">You have no workflow tasks</string>
     <string name="tasks_overdue">Overdue</string>
     <string name="tasks_due_soon">Due soon</string>
@@ -114,38 +121,4 @@
     <string name="tasks_action_failed_msg">Could not update the task: %1$s</string>
     <string name="tasks_for_person">For %1$s</string>
 
-    <!-- Attachments -->
-    <string name="attach_button">Attach</string>
-    <string name="attach_sheet_title">Add an attachment</string>
-    <string name="attach_camera">Camera</string>
-    <string name="attach_photo">Photo picker</string>
-    <string name="attach_files">Files</string>
-    <string name="attach_remove">Remove %1$s</string>
-    <string name="attach_retry">Retry %1$s</string>
-    <string name="attach_chip_desc">%1$s, %2$s</string>
-    <string name="attach_uploading">Uploading %1$d%%</string>
-    <string name="attach_waiting">Waiting to upload</string>
-    <string name="attach_uploaded">Uploaded</string>
-    <string name="attach_failed">Upload failed</string>
-    <string name="attach_camera_denied">Camera permission was denied. You can still pick a photo or a file.</string>
-    <string name="attach_no_camera">No camera app is available</string>
-    <string name="attach_err_extension">%1$s files can\'t be attached</string>
-    <string name="attach_err_extension_none">This file type can\'t be attached</string>
-    <string name="attach_err_too_large">%1$s is larger than the %2$s limit</string>
-    <string name="attach_err_empty">%1$s is empty</string>
-    <string name="attach_err_too_many">You can attach up to %1$d files</string>
-    <string name="attach_err_duplicate">%1$s is already attached</string>
-    <string name="attach_reply_sent_partial">Reply sent. Some attachments did not upload.</string>
-    <plurals name="attach_reply_sent_all">
-        <item quantity="one">Reply sent with %1$d attachment</item>
-        <item quantity="other">Reply sent with %1$d attachments</item>
-    </plurals>
-    <string name="attach_retry_uploads">Retry failed uploads</string>
-    <string name="attach_section_title">Attachments</string>
-    <string name="attach_load_failed">Could not load attachments</string>
-    <string name="attach_open_failed">Could not open the file: %1$s</string>
-    <string name="attach_no_viewer">No app can open this file</string>
-    <string name="attach_cannot_open_type">This file type can\'t be opened from the app</string>
-    <string name="attach_downloading">Downloading %1$s</string>
-    <string name="attach_by">%1$s, %2$s</string>
 </resources>

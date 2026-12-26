@@ -1,5 +1,7 @@
 package com.foleyit.itflow.ui.screens.kb
 
+import androidx.compose.foundation.background
+import com.foleyit.itflow.ui.components.EntityRow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -76,7 +78,8 @@ fun KnowledgeBaseScreen(navController: NavController) {
                         }
                     },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = com.foleyit.itflow.ui.components.searchFieldColors(),
                     textStyle = MaterialTheme.typography.bodyMedium,
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { list.refresh() }),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -139,35 +142,18 @@ fun KnowledgeBaseScreen(navController: NavController) {
 
 @Composable
 private fun KbArticleCard(article: KbArticleSummary, onClick: () -> Unit) {
-    Surface(
+    EntityRow(
+        title = article.title,
+        subtitle = listOfNotNull(
+            article.categoryName, article.clientName,
+            fmtDate(article.updatedAt?.take(10)).takeIf { it.isNotBlank() }?.let { "Updated $it" },
+        ).filter { it.isNotBlank() }.joinToString(" · "),
         onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(article.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                article.categoryName?.let {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = MaterialTheme.shapes.extraSmall
-                    ) {
-                        Text(it, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    }
-                    Spacer(Modifier.width(6.dp))
-                }
-                article.clientName?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline)
-                    Spacer(Modifier.width(6.dp))
-                }
-                Text(fmtDate(article.updatedAt), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline)
-            }
-        }
-    }
+        leading = {
+            Box(
+                Modifier.size(44.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.medium),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.AutoMirrored.Outlined.Article, null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+        },
+    )
 }

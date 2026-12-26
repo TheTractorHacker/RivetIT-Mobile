@@ -32,6 +32,8 @@ sealed class Screen(val route: String) {
     object FillWorksheet : Screen("worksheets/{id}/fill") { fun go(id: Int) = "worksheets/$id/fill" }
     object OuttakeSign   : Screen("outtakes/{id}/sign")   { fun go(id: Int) = "outtakes/$id/sign" }
     object CreateTicket  : Screen("tickets/create")
+    object CreateTicketForClient : Screen("tickets/create/client/{id}") { fun go(clientId: Int) = "tickets/create/client/$clientId" }
+    object CreateTicketForAsset : Screen("tickets/create/asset/{id}") { fun go(assetId: Int) = "tickets/create/asset/$assetId" }
     object Search        : Screen("search")
     object TimeReport    : Screen("reports/time")
     object ReportsHub    : Screen("reports")
@@ -65,10 +67,30 @@ data class BottomNavItem(
     val accessibilityLabel: String = label
 )
 
+/** Destinations that show the bottom dock. The dock itself shows [dockItems]. */
 val bottomNavItems = listOf(
-    BottomNavItem(Screen.Dashboard,    "Home",    Icons.Outlined.Dashboard,           Icons.Filled.Dashboard),
-    BottomNavItem(Screen.Tickets,      "Tickets", Icons.Outlined.ConfirmationNumber,  Icons.Filled.ConfirmationNumber),
-    BottomNavItem(Screen.Clients,      "Depts", Icons.Outlined.Business,            Icons.Filled.Business, "Departments"),
-    BottomNavItem(Screen.Assets,       "Assets",  Icons.Outlined.Devices,             Icons.Filled.Devices),
-    BottomNavItem(Screen.Appointments, "Appts",   Icons.Outlined.CalendarMonth,       Icons.Filled.CalendarMonth),
+    BottomNavItem(Screen.Dashboard,    "Home",      Icons.Outlined.Home,                Icons.Filled.Home),
+    BottomNavItem(Screen.Tickets,      "Tickets",   Icons.Outlined.ConfirmationNumber,  Icons.Filled.ConfirmationNumber),
+    BottomNavItem(Screen.Approvals,    "Approvals", Icons.Outlined.HowToReg,            Icons.Filled.HowToReg),
+    BottomNavItem(Screen.Clients,      "Directory", Icons.Outlined.Business,            Icons.Filled.Business),
+    BottomNavItem(Screen.Assets,       "Equipment", Icons.Outlined.Devices,             Icons.Filled.Devices),
+    BottomNavItem(Screen.Appointments, "Appts",     Icons.Outlined.CalendarMonth,       Icons.Filled.CalendarMonth),
 )
+
+/**
+ * The four dock slots, two each side of the create button. A login without approvals gets Appointments
+ * instead; Directory covers Departments and Equipment, or Equipment alone without department access.
+ */
+fun dockItems(canTickets: Boolean, canApprove: Boolean, canDepartments: Boolean, canAssets: Boolean): List<BottomNavItem> {
+    fun item(screen: Screen) = bottomNavItems.first { it.screen == screen }
+    return listOfNotNull(
+        item(Screen.Dashboard),
+        item(Screen.Tickets).takeIf { canTickets },
+        if (canApprove) item(Screen.Approvals) else item(Screen.Appointments).takeIf { canTickets },
+        when {
+            canDepartments -> item(Screen.Clients)
+            canAssets -> item(Screen.Assets).copy(label = "Equipment")
+            else -> null
+        },
+    )
+}

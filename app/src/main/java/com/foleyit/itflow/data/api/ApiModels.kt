@@ -67,7 +67,8 @@ data class TicketDetail(
     @SerializedName("created_at") val createdAt: String?,
     @SerializedName("due_at") val dueAt: String?,
     @SerializedName("resolved_at") val resolvedAt: String?,
-    val replies: List<TicketReply>
+    val replies: List<TicketReply>,
+    val attachments: List<TicketAttachment>? = null
 )
 
 data class TicketReply(
@@ -75,8 +76,15 @@ data class TicketReply(
     @SerializedName("time_worked") val timeWorked: String?,
     val onsite: Boolean?,
     val by: String?,
-    @SerializedName("created_at") val createdAt: String?
+    @SerializedName("created_at") val createdAt: String?,
+    val attachments: List<TicketAttachment>? = null
 )
+
+/** A file attached to a ticket or reply. [url] is a server path such as /uploads/tickets/12/x.pdf. */
+data class TicketAttachment(val name: String, val url: String)
+
+/** Reply created with files: [attachments] lists only those the server actually stored. */
+data class ReplyWithFilesResult(val id: Int? = null, val attachments: List<TicketAttachment>? = null)
 
 data class AddReplyRequest(val reply: String, val type: String, val time_worked: String?, val onsite: Int = 0, val status_id: Int? = null)
 data class TicketStatus(val id: Int, val name: String, val color: String)
@@ -99,6 +107,8 @@ data class ClientDetail(
     val contacts: List<Contact>
 )
 
+data class ContactsResponse(override val data: List<Contact>, override val total: Int) : PagedResponse<Contact>
+
 data class Contact(
     val id: Int, val name: String, val title: String?,
     val email: String?, val phone: String?, val extension: String?,
@@ -114,7 +124,8 @@ data class AssetsResponse(override val data: List<AssetSummary>, override val to
 data class AssetSummary(
     val id: Int, val name: String, val tag: String?, val type: String?,
     val make: String?, val model: String?, val serial: String?,
-    val os: String?, val status: String?, val client: String?
+    val os: String?, val status: String?, val client: String?,
+    @SerializedName("client_id") val clientId: Int? = null
 )
 
 data class AssetDetail(
@@ -128,6 +139,7 @@ data class AssetDetail(
     @SerializedName("contact_name") val contactName: String?,
     @SerializedName("contact_phone") val contactPhone: String?,
     val client: String?,
+    @SerializedName("client_id") val clientId: Int? = null,
     @SerializedName("created_at") val createdAt: String?,
     @SerializedName("purchase_date") val purchaseDate: String?,
     @SerializedName("warranty_expire") val warrantyExpire: String?,
@@ -163,8 +175,40 @@ data class ProjectTask(
     @SerializedName("milestone_id") val milestoneId: Int?,
     @SerializedName("completed_at") val completedAt: String?,
     @SerializedName("assigned_to") val assignedTo: String?,
-    @SerializedName("ticket_number") val ticketNumber: String?
+    @SerializedName("ticket_number") val ticketNumber: String?,
+    // Added to api/v1/tasks in RivetIT 26.10.80 (DB 2.6.207-2.6.209). Gson bypasses Kotlin
+    // defaults, so every one of these is nullable and read through the helpers in TaskModel.kt;
+    // an older server simply omits them.
+    val priority: Int? = null,
+    @SerializedName("priority_name") val priorityName: String? = null,
+    val description: String? = null,
+    val color: String? = null,
+    val labels: List<TaskLabel>? = null,
+    @SerializedName("parent_id") val parentId: Int? = null,
+    val assignees: List<TaskAssignee>? = null,
+    val checklist: TaskChecklistProgress? = null,
+    // DB 2.6.209 (RivetIT 26.10.80): one-off reminder and repeat rule. Both absent on older servers.
+    @SerializedName("reminder_at") val reminderAt: String? = null,
+    @SerializedName("reminder_sent_at") val reminderSentAt: String? = null,
+    val repeat: TaskRepeat? = null
 )
+
+data class TaskRepeat(val interval: Int?, val unit: String?)
+
+data class TaskLabel(val id: Int, val name: String, val color: String?)
+data class TaskAssignee(val id: Int, val name: String, val primary: Boolean?)
+data class TaskChecklistProgress(val done: Int?, val total: Int?)
+
+data class TaskChecklistItem(val id: Int, val text: String, val done: Boolean)
+data class TaskChecklistResponse(val items: List<TaskChecklistItem>?)
+data class TaskSubtask(val id: Int, val name: String, val done: Boolean)
+data class TaskSubtasksResponse(val subtasks: List<TaskSubtask>?)
+data class TaskComment(
+    val id: Int, @SerializedName("user_id") val userId: Int?, val user: String?, val body: String,
+    @SerializedName("created_at") val createdAt: String?,
+    @SerializedName("updated_at") val updatedAt: String?
+)
+data class TaskCommentsResponse(val comments: List<TaskComment>?)
 
 data class ProjectTicket(
     val id: Int, val number: String, val subject: String,
@@ -431,16 +475,27 @@ data class FieldResponse(
 data class UpdateProfileRequest(
     val name: String, val email: String,
     @com.google.gson.annotations.SerializedName("current_password") val currentPassword: String = "",
-    @com.google.gson.annotations.SerializedName("new_password") val newPassword: String = ""
+    @com.google.gson.annotations.SerializedName("new_password") val newPassword: String = "",
+    /** TOTP or recovery code; the server asks for it when the account has MFA. Null is left out. */
+    @com.google.gson.annotations.SerializedName("totp_code") val totpCode: String? = null
 )
 
 data class FcmTokenRequest(
     @com.google.gson.annotations.SerializedName("fcm_token") val fcmToken: String
 )
 
+/**
+ * Enrols / replaces the credential-reveal step-up key. The server requires the account password
+ * (and a TOTP or recovery code when the account has MFA). [totpCode] is null (omitted from the JSON)
+ * unless the server asked for it. The secrets are never stored and never appear in [toString].
+ */
 data class BiometricKeyRequest(
-    @com.google.gson.annotations.SerializedName("device_public_key_pem") val devicePublicKeyPem: String
-)
+    @com.google.gson.annotations.SerializedName("device_public_key_pem") val devicePublicKeyPem: String,
+    @com.google.gson.annotations.SerializedName("current_password") val currentPassword: String,
+    @com.google.gson.annotations.SerializedName("totp_code") val totpCode: String? = null
+) {
+    override fun toString(): String = "BiometricKeyRequest(<redacted>)"
+}
 
 // ── Create Ticket ────────────────────────────────────────────────────────────
 data class CreateTicketRequest(
@@ -449,7 +504,9 @@ data class CreateTicketRequest(
     @SerializedName("client_id") val clientId: Int? = null,
     val priority: String = "low",
     @SerializedName("assigned_to") val assignedTo: Int? = null,
-    @SerializedName("category_id") val categoryId: Int? = null
+    @SerializedName("category_id") val categoryId: Int? = null,
+    @SerializedName("contact_id") val contactId: Int? = null,
+    @SerializedName("asset_id") val assetId: Int? = null
 )
 
 // ── Search ───────────────────────────────────────────────────────────────────

@@ -1,5 +1,7 @@
 package com.foleyit.itflow.ui.screens.assets
 
+import com.foleyit.itflow.ui.components.StatusTag
+import com.foleyit.itflow.ui.components.EntityRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.foleyit.itflow.ui.components.FabClearance
 import androidx.navigation.NavController
 import com.foleyit.itflow.data.api.ApiClient
 import com.foleyit.itflow.ui.components.EmptyScreen
@@ -101,7 +104,8 @@ fun AssetsScreen(navController: NavController) {
                     }
                 },
                 singleLine = true,
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = MaterialTheme.shapes.medium,
+                colors = com.foleyit.itflow.ui.components.searchFieldColors(),
                 textStyle = MaterialTheme.typography.bodyMedium
             )
             if (availableCategories.isNotEmpty()) {
@@ -142,47 +146,28 @@ fun AssetsScreen(navController: NavController) {
                 displayedItems.isEmpty() && !ls.hasMore -> EmptyScreen("No assets found", Icons.Outlined.Devices)
                 else -> {
                     LazyColumn(
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = FabClearance),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (ls.isRefreshing || ls.error != null) {
                             item(key = "refresh_status") { PagedListStatus(ls.isRefreshing, ls.error?.let(::userMessage), list::retry) }
                         }
                         items(displayedItems, key = { it.id }) { a ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.large,
-                                onClick = { navController.navigate(Screen.AssetDetail.go(a.id)) }
-                            ) {
-                                ListItem(
-                                    leadingContent = {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .background(
-                                                    MaterialTheme.colorScheme.secondaryContainer,
-                                                    MaterialTheme.shapes.medium
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                assetTypeIcon(a.type),
-                                                null,
-                                                tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                            )
-                                        }
-                                    },
-                                    headlineContent = { Text(a.name, fontWeight = FontWeight.Medium) },
-                                    supportingContent = { Text(listOfNotNull(a.make, a.model).joinToString(" ")) },
-                                    trailingContent = {
-                                        Column(horizontalAlignment = Alignment.End) {
-                                            Text(a.client ?: "", style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.outline)
-                                            Icon(Icons.Outlined.ChevronRight, null)
-                                        }
-                                    }
-                                )
-                            }
+                            EntityRow(
+                                title = a.name,
+                                subtitle = listOfNotNull(listOfNotNull(a.make, a.model).joinToString(" "), a.client)
+                                    .filter { it.isNotBlank() }.joinToString(" · "),
+                                onClick = { navController.navigate(Screen.AssetDetail.go(a.id)) },
+                                leading = {
+                                    Box(
+                                        Modifier.size(44.dp).background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium),
+                                        contentAlignment = Alignment.Center,
+                                    ) { Icon(assetTypeIcon(a.type), null, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+                                },
+                                trailing = {
+                                    a.status?.takeIf { it.isNotBlank() }?.let { StatusTag(it, MaterialTheme.colorScheme.primary) }
+                                },
+                            )
                         }
                         if (ls.hasMore) {
                             item(key = "load_more") { LoadMoreRow(ls.isLoadingMore, list::loadMore) }

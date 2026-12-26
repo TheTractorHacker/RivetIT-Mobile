@@ -15,6 +15,8 @@ import retrofit2.HttpException
 
 /** One-shot results the screen shows as a snackbar / haptic. */
 sealed interface ApprovalEvent {
+    /** No clear answer from the server: the list is being refreshed. */
+    data object Unconfirmed : ApprovalEvent
     data class Decided(val approved: Boolean, val status: String?) : ApprovalEvent
     data class Failed(val error: Throwable) : ApprovalEvent
     /** Rejecting needs a reason; nothing was sent. */
@@ -87,7 +89,13 @@ class ApprovalsViewModel(
                     _events.trySend(ApprovalEvent.NoLongerWaiting)
                     refresh()
                 } else {
-                    _events.trySend(ApprovalEvent.Failed(e))
+                    if (outcomeUnclear(e)) {
+                        // It may have gone through: reload rather than call it a failure.
+                        _events.trySend(ApprovalEvent.Unconfirmed)
+                        refresh()
+                    } else {
+                        _events.trySend(ApprovalEvent.Failed(e))
+                    }
                 }
             } finally {
                 _state.update { it.copy(deciding = it.deciding - key) }

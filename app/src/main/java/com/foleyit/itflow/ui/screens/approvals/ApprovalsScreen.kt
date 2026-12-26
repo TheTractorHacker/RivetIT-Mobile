@@ -51,6 +51,7 @@ fun ApprovalsScreen(navController: NavController, openKey: String? = null) {
     val approvedText = stringResource(R.string.approvals_approved)
     val rejectedText = stringResource(R.string.approvals_rejected)
     val gone = stringResource(R.string.approvals_no_longer_waiting)
+    val unconfirmed = stringResource(R.string.approvals_unconfirmed)
     val failedFmt = stringResource(R.string.approvals_decision_failed)
 
     LaunchedEffect(vm) {
@@ -64,6 +65,7 @@ fun ApprovalsScreen(navController: NavController, openKey: String? = null) {
                 }
                 is ApprovalEvent.Failed -> snackbar.showSnackbar(failedFmt.format(userMessage(e.error)))
                 ApprovalEvent.CommentRequired -> commentError = true
+                ApprovalEvent.Unconfirmed -> { selectedKey = null; snackbar.showSnackbar(unconfirmed) }
                 ApprovalEvent.NoLongerWaiting -> { selectedKey = null; snackbar.showSnackbar(gone) }
             }
         }
@@ -81,12 +83,6 @@ fun ApprovalsScreen(navController: NavController, openKey: String? = null) {
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
-            Text(
-                stringResource(R.string.approvals_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
-            )
             val load = ui.load
             when {
                 load.isInitialLoading -> LoadingScreen()

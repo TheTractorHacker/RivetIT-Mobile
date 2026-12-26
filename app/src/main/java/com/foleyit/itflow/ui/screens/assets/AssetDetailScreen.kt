@@ -1,6 +1,7 @@
 package com.foleyit.itflow.ui.screens.assets
 
 import androidx.compose.foundation.layout.*
+import com.foleyit.itflow.ui.util.userMessage
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -41,6 +42,16 @@ fun AssetDetailScreen(id: Int, navController: NavController) {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
                     }
+                },
+                actions = {
+                    // Only once the asset has loaded: the new ticket needs the asset's department.
+                    if (state?.getOrNull()?.clientId != null) {
+                        TextButton(onClick = { navController.navigate(com.foleyit.itflow.ui.navigation.Screen.CreateTicketForAsset.go(id)) }) {
+                            Icon(Icons.Outlined.ConfirmationNumber, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Create ticket")
+                        }
+                    }
                 }
             )
         },
@@ -48,7 +59,7 @@ fun AssetDetailScreen(id: Int, navController: NavController) {
     ) { padding ->
         when {
             state == null -> LoadingScreen()
-            state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.message ?: "Error", onRetry = ::load)
+            state!!.isFailure -> ErrorScreen(state!!.exceptionOrNull()?.let { userMessage(it) } ?: "Error", onRetry = ::load)
             else -> {
                 val a = state!!.getOrThrow()
                 LazyColumn(

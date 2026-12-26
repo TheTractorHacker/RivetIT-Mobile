@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 class ITFlowFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
-        val title  = message.notification?.title ?: message.data["title"] ?: "RivetIT"
+        val title  = message.notification?.title ?: message.data["title"] ?: com.foleyit.itflow.ui.branding.CompanyNameStore.last(this) ?: "RivetIT"
         val body   = message.notification?.body  ?: message.data["body"]  ?: return
         val action = PushRouting.routeForPush(message.data)
         NotificationHelper.createChannel(this)

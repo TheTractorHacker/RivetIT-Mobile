@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.profile
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -32,6 +33,8 @@ import com.foleyit.itflow.data.local.AppPreferences
 import com.foleyit.itflow.ui.theme.ColorSeed
 import com.foleyit.itflow.ui.theme.ThemeMode
 import com.foleyit.itflow.ui.theme.colorSchemeFor
+import com.foleyit.itflow.ui.util.EnrolFailure
+import com.foleyit.itflow.ui.util.classifyEnrolFailure
 import com.foleyit.itflow.ui.util.userMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -143,6 +146,8 @@ fun ProfileScreen(
     var currentPass by remember { mutableStateOf("") }
     var newPass by remember { mutableStateOf("") }
     var confirmPass by remember { mutableStateOf("") }
+    var totpCode by remember { mutableStateOf("") }
+    var needsCode by remember { mutableStateOf(false) }
     var obscureCur by remember { mutableStateOf(true) }
     var obscureNew by remember { mutableStateOf(true) }
     var obscureConfirm by remember { mutableStateOf(true) }
@@ -173,16 +178,23 @@ fun ProfileScreen(
                 withContext(Dispatchers.IO) {
                     ApiClient.service().updateProfile(UpdateProfileRequest(
                         name = name.trim(), email = email.trim(),
-                        currentPassword = currentPass, newPassword = newPass
+                        currentPassword = currentPass, newPassword = newPass,
+                        totpCode = totpCode.trim().ifBlank { null }
                     ))
                 }
                 val currentToken = prefs.authToken.first() ?: ""
                 prefs.saveAuthData(currentToken,
                     UserInfo(profile?.id ?: 0, name.trim(), email.trim(), profile?.type ?: 1))
-                currentPass = ""; newPass = ""; confirmPass = ""
+                currentPass = ""; newPass = ""; confirmPass = ""; totpCode = ""; needsCode = false
+                showChangePasswordSheet = false
                 snackbar.showSnackbar("Profile updated successfully")
             } catch (e: Exception) {
-                error = userMessage(e)
+                error = when (val failure = classifyEnrolFailure(e)) {
+                    is EnrolFailure.WrongPassword -> failure.message
+                    is EnrolFailure.NeedsCode -> { needsCode = true; failure.message }
+                    is EnrolFailure.RateLimited -> failure.message
+                    is EnrolFailure.Other -> userMessage(failure.error)
+                }
             } finally {
                 saving = false
             }
@@ -273,9 +285,15 @@ fun ProfileScreen(
     }
 
     if (showChangePasswordSheet) {
-        ModalBottomSheet(onDismissRequest = { showChangePasswordSheet = false }) {
+        // Cleared on close, so "Save Profile" cannot send a half-finished password change.
+        ModalBottomSheet(onDismissRequest = {
+            showChangePasswordSheet = false
+            currentPass = ""; newPass = ""; confirmPass = ""; totpCode = ""; needsCode = false; error = null
+        }) {
             Column(
                 Modifier
+                    // Scrolls: with the code field and an error the button can be below the screen.
+                    .verticalScroll(rememberScrollState())
                     .padding(16.dp)
                     .navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -330,6 +348,17 @@ fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                 )
+                if (needsCode) {
+                    OutlinedTextField(
+                        value = totpCode, onValueChange = { totpCode = it },
+                        label = { Text("Authenticator or recovery code") },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true
+                    )
+                }
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall)
+                }
                 Button(
                     onClick = ::save,
                     modifier = Modifier.fillMaxWidth(),
@@ -376,15 +405,10 @@ fun ProfileScreen(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    val avatarGradient = Brush.linearGradient(
-                        listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.inversePrimary),
-                        start = Offset.Zero,
-                        end = Offset.Infinite
-                    )
                     Box(
                         modifier = Modifier
                             .size(88.dp)
-                            .background(avatarGradient, CircleShape),
+                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(30.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -494,7 +518,7 @@ fun ProfileScreen(
                             icon = Icons.Outlined.Lock,
                             title = "Change Password",
                             subtitle = "Update your account password",
-                            onClick = { showChangePasswordSheet = true }
+                            onClick = { error = null; showChangePasswordSheet = true }
                         )
                         Spacer(Modifier.height(8.dp))
 

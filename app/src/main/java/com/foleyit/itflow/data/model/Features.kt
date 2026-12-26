@@ -1,7 +1,7 @@
 package com.foleyit.itflow.data.model
 
 /**
- * Domain models for the approvals, service-request, workflow-task and ticket-attachment endpoints.
+ * Domain models for the approvals, service-request, workflow-task endpoints.
  * They are built by [com.foleyit.itflow.data.api.FeatureParsers], which tolerates nulls, missing keys
  * and unknown fields, so nothing here is nullable "just in case".
  */
@@ -125,14 +125,3 @@ data class WorkflowTask(
 )
 
 data class TasksResult(val items: List<WorkflowTask>, val open: Int, val overdue: Int)
-
-// ── Ticket attachments ──────────────────────────────────────────────────────
-
-data class TicketAttachment(
-    val id: Int,
-    val name: String,
-    val size: Long,
-    val mime: String,
-    val createdAt: String?,
-    val uploadedBy: String?,
-)

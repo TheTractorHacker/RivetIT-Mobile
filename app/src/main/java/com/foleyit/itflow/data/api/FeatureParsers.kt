@@ -7,7 +7,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
 
 /**
- * Tolerant parsers for the approvals / catalog / workflow-task / attachment responses. Unknown keys are
+ * Tolerant parsers for the approvals / catalog / workflow-task responses. Unknown keys are
  * ignored, explicit nulls and missing keys fall back to empty values, and a malformed entry is dropped
  * instead of failing the whole list.
  */
@@ -184,20 +184,4 @@ object FeatureParsers {
             assignee = o.str("assignee")?.takeIf { it.isNotBlank() },
         )
     }
-
-    // ── Attachments ──
-
-    fun attachments(root: JsonObject): List<TicketAttachment> =
-        root.get("items").arr()?.mapNotNull { e ->
-            val o = e.obj() ?: return@mapNotNull null
-            val id = o.int("id") ?: return@mapNotNull null
-            TicketAttachment(
-                id = id,
-                name = o.str("name").orEmpty(),
-                size = o.long("size") ?: 0L,
-                mime = o.str("mime").orEmpty(),
-                createdAt = o.str("created_at"),
-                uploadedBy = o.str("uploaded_by")?.takeIf { it.isNotBlank() },
-            )
-        } ?: emptyList()
 }

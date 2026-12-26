@@ -21,19 +21,29 @@ Captured on a Pixel 7 (Android 36) against a demo server with fictional data.
 
 ## Features
 
-Tickets, public replies and internal notes, live chat, appointments, assets and barcode scanning, departments, credentials, projects, contracts, worksheets, knowledge base, alerts, notifications, search, reports, and optional billing modules. Approvals, service requests, workflow tasks and ticket attachments are described in [docs/mobile-features.md](docs/mobile-features.md).
+Tickets, public replies and internal notes, live chat, appointments, assets and barcode scanning, departments, credentials, projects, contracts, worksheets, knowledge base, alerts, notifications, search, reports, and optional billing modules.
 
 ## Install and setup
 
-Download a beta APK from the [Actions workflow](https://github.com/TheTractorHacker/RivetIT-Mobile/actions/workflows/build.yml) or a published release. Enter your RivetIT server URL, then sign in with a technician account. Source builds require Android SDK 36 and a valid `app/google-services.json` for Firebase push notifications; the checked-in file is only a placeholder.
+Download the signed APK from the latest [release](https://github.com/TheTractorHacker/RivetIT-Mobile/releases/latest). Test builds are available as artifacts of the [Actions workflow](https://github.com/TheTractorHacker/RivetIT-Mobile/actions/workflows/build.yml). Enter your RivetIT server URL, then sign in with a technician account. Source builds require Android SDK 36 and a valid `app/google-services.json` for Firebase push notifications; the checked-in file is only a placeholder.
 
 The application ID remains `com.foleyit.itflow.internal` (`.beta` for debug builds) so existing installations can update without losing their local settings. The legacy Java/Kotlin package namespace and API route names are also retained for compatibility.
 
 ### Beta APK signing limitation
 
-Beta APKs are debug builds signed with the public, committed `app/debug.keystore` (password `android`) and are debuggable. Anyone can build an APK with the same application ID and signature, so install betas only from this repository's releases and treat them as test builds, not production. Passkey Digital Asset Links trust the same public fingerprint for the beta ID. Planned fix: sign distributed betas with a CI-secret key (separate from the release key), register that fingerprint, and ship a non-debuggable `beta` build type. Use the signed release build for production.
+Beta APKs are debug builds signed with the public, committed `app/debug.keystore` (password `android`) and are debuggable. Anyone can build an APK with the same application ID and signature, so install betas only from this repository's own workflow runs and treat them as test builds, not production. Releases carry only the signed APK. Planned fix: sign distributed betas with a CI-secret key (separate from the release key) and ship a non-debuggable `beta` build type. Use the signed release build for production.
 
 ## Development
+
+### Releasing
+
+A `v*` tag builds a **draft** GitHub release with the signed APK. It is not public yet:
+
+1. Download it: `gh release download vX.Y.Z -p '*release.apk'` (needs write access).
+2. Install it over the previous release and check it.
+3. Publish it: `gh release edit vX.Y.Z --draft=false --latest`.
+
+Do not re-run the release job after publishing; it would turn the release back into a draft. `ios-v*` tags also make drafts.
 
 `main` is the RivetIT-Mobile branch. Pushes run lint and unit tests and produce a beta APK. Version tags also trigger a signed release build when the repository's signing secrets are configured. Run local checks with `./gradlew :app:testDebugUnitTest :app:lintDebug`.
 

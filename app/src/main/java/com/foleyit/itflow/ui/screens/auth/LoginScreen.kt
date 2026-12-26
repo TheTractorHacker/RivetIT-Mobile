@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -28,12 +29,12 @@ import androidx.credentials.PublicKeyCredential
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
+import com.foleyit.itflow.ui.components.searchFieldColors
 import com.foleyit.itflow.data.api.ApiClient
 import com.foleyit.itflow.data.api.FcmTokenRequest
 import com.foleyit.itflow.data.api.LoginRequest
 import com.foleyit.itflow.data.api.PasskeyCompleteRequest
 import com.foleyit.itflow.data.local.AppPreferences
-import com.foleyit.itflow.ui.components.RivetItLogoMark
 import com.foleyit.itflow.ui.util.userMessage
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.gson.Gson
@@ -49,14 +50,15 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreen(prefs: AppPreferences, onLoggedIn: () -> Unit, onChangeServer: () -> Unit) {
-    var username by remember { mutableStateOf("") }
+    // Username and the 2FA step survive rotation; the password is deliberately not saved into instance state.
+    var username by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var totpCode by remember { mutableStateOf("") }
     var obscure by remember { mutableStateOf(true) }
     var loading by remember { mutableStateOf(false) }
     var passkeyPending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var requires2fa by remember { mutableStateOf(false) }
+    var requires2fa by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val localActivity = androidx.activity.compose.LocalActivity.current
@@ -78,8 +80,12 @@ fun LoginScreen(prefs: AppPreferences, onLoggedIn: () -> Unit, onChangeServer: (
     }
 
     fun login() {
-        if (username.isBlank() || password.isBlank()) return
-        if (requires2fa && totpCode.isBlank()) return
+        if (username.isBlank() || password.isBlank()) {
+            error = "Enter your username and password"; return
+        }
+        if (requires2fa && totpCode.isBlank()) {
+            error = "Enter your 2FA code"; return
+        }
         loading = true; error = null
         scope.launch {
             try {
@@ -93,7 +99,11 @@ fun LoginScreen(prefs: AppPreferences, onLoggedIn: () -> Unit, onChangeServer: (
                 if (resp.requires2fa == true) { requires2fa = true; loading = false; return@launch }
                 finishLogin(resp)
             } catch (e: Exception) {
-                error = if (requires2fa) "Invalid 2FA code" else "Invalid username or password"
+                error = when {
+                    e is java.io.IOException -> userMessage(e)
+                    requires2fa -> "Invalid 2FA code"
+                    else -> "Invalid username or password"
+                }
             } finally { loading = false }
         }
     }
@@ -153,44 +163,23 @@ fun LoginScreen(prefs: AppPreferences, onLoggedIn: () -> Unit, onChangeServer: (
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
-            .windowInsetsPadding(WindowInsets.systemBars),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(64.dp))
-
-        val logoGradient = Brush.linearGradient(
-            listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.inversePrimary),
-            start = Offset.Zero,
-            end = Offset.Infinite
-        )
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .background(logoGradient, MaterialTheme.shapes.extraLarge),
-            contentAlignment = Alignment.Center
-        ) {
-            RivetItLogoMark(
-                modifier = Modifier.size(40.dp),
-                markColor = MaterialTheme.colorScheme.onPrimary,
-            )
-        }
-        Spacer(Modifier.height(24.dp))
-        Text("Sign in", style = MaterialTheme.typography.headlineMedium)
+    com.foleyit.itflow.ui.components.AuthScaffold {
+        Text("Sign in", style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(4.dp))
-        Text(serverUrl, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-        Spacer(Modifier.height(40.dp))
+        Text(serverUrl, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(20.dp))
 
         if (!requires2fa) {
-            OutlinedTextField(value = username, onValueChange = { username = it },
+            OutlinedTextField(
+                colors = searchFieldColors(),
+                value = username, onValueChange = { username = it },
                 label = { Text("Username or email") }, leadingIcon = { Icon(Icons.Outlined.Person, null) },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(value = password, onValueChange = { password = it },
+            OutlinedTextField(
+                colors = searchFieldColors(),
+                value = password, onValueChange = { password = it },
                 label = { Text("Password") }, leadingIcon = { Icon(Icons.Outlined.Lock, null) },
                 trailingIcon = { IconButton(onClick = { obscure = !obscure }) {
                     Icon(if (obscure) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, if (obscure) "Show password" else "Hide password")
@@ -210,7 +199,9 @@ fun LoginScreen(prefs: AppPreferences, onLoggedIn: () -> Unit, onChangeServer: (
                 }
             }
             Spacer(Modifier.height(16.dp))
-            OutlinedTextField(value = totpCode,
+            OutlinedTextField(
+                colors = searchFieldColors(),
+                value = totpCode,
                 onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) totpCode = it },
                 label = { Text("6-digit code") }, leadingIcon = { Icon(Icons.Outlined.Key, null) },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
