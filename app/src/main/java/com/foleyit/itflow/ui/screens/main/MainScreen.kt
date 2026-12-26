@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.main
 
+import com.foleyit.itflow.ui.components.cardListColors
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -587,6 +588,7 @@ private fun CreateSheet(onDismiss: () -> Unit, onTicket: () -> Unit, onRequest: 
         Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Card(onClick = onTicket, modifier = Modifier.fillMaxWidth()) {
                 ListItem(
+                    colors = cardListColors(),
                     headlineContent = { Text("New ticket") },
                     supportingContent = { Text("Log a problem or a job") },
                     leadingContent = { Icon(Icons.Outlined.ConfirmationNumber, null) },
@@ -594,6 +596,7 @@ private fun CreateSheet(onDismiss: () -> Unit, onTicket: () -> Unit, onRequest: 
             }
             Card(onClick = onRequest, modifier = Modifier.fillMaxWidth()) {
                 ListItem(
+                    colors = cardListColors(),
                     headlineContent = { Text("New request") },
                     supportingContent = { Text("Pick from the service catalogue") },
                     leadingContent = { Icon(Icons.Outlined.AddTask, null) },

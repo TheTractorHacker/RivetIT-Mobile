@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.contracts
 
+import com.foleyit.itflow.ui.components.cardListColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -104,6 +105,7 @@ fun ContractsScreen(navController: NavController) {
 private fun ContractCard(c: ContractSummary, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onClick) {
         ListItem(
+            colors = cardListColors(),
             leadingContent = {
                 Box(
                     modifier = Modifier

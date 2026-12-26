@@ -143,3 +143,10 @@ fun searchFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
     unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
     unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
 )
+
+/**
+ * ListItem paints the page colour by default, which covers the white card it sits in.
+ * Every list row in the app uses these so the card (or sheet) underneath shows.
+ */
+@Composable
+fun cardListColors(): ListItemColors = ListItemDefaults.colors(containerColor = Color.Transparent)

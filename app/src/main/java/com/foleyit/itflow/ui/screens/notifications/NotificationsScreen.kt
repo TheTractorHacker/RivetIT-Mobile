@@ -65,19 +65,17 @@ fun NotificationsScreen(onUnreadChanged: (Boolean) -> Unit = {}, navController: 
         }
     }
 
+    // The app bar above already names this screen, so only the action lives here.
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }, topBar = {
-        TopAppBar(
-            title = { Text("Notifications") },
-            actions = {
-                state?.getOrNull()?.data?.takeIf { it.isNotEmpty() }?.let {
-                    TextButton(onClick = ::markAllRead, enabled = pendingId == null && !markingAll) {
-                        if (markingAll) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Text("Mark all read")
-                    }
+        if (state?.getOrNull()?.data?.isNotEmpty() == true) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = ::markAllRead, enabled = pendingId == null && !markingAll) {
+                    if (markingAll) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text("Mark all read")
                 }
             }
-        )
-    }) { padding ->
+        }
+    }, contentWindowInsets = WindowInsets(0)) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
                 state == null -> LoadingScreen()

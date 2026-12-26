@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.search
 
+import com.foleyit.itflow.ui.components.cardListColors
 import com.foleyit.itflow.ui.components.DepartmentTile
 import com.foleyit.itflow.ui.components.EntityRow
 import com.foleyit.itflow.ui.components.TicketRow
@@ -167,6 +168,7 @@ private fun ClientResultCard(c: ClientSummary, onClick: () -> Unit) {
 private fun AssetResultCard(a: AssetSummary, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onClick) {
         ListItem(
+            colors = cardListColors(),
             headlineContent = { Text(a.name, fontWeight = FontWeight.Medium) },
             supportingContent = {
                 Text("${listOfNotNull(a.make, a.model).joinToString(" ")} · ${a.client ?: ""}")
@@ -196,6 +198,7 @@ private fun AssetResultCard(a: AssetSummary, onClick: () -> Unit) {
 private fun ContactResultCard(c: Contact, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onClick) {
         ListItem(
+            colors = cardListColors(),
             headlineContent = { Text(c.name, fontWeight = FontWeight.Medium) },
             supportingContent = {
                 Text(listOfNotNull(c.title, c.client).joinToString(" · "))
@@ -225,6 +228,7 @@ private fun ContactResultCard(c: Contact, onClick: () -> Unit) {
 private fun CredentialResultCard(cr: CredentialSummary, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onClick) {
         ListItem(
+            colors = cardListColors(),
             headlineContent = { Text(cr.name, fontWeight = FontWeight.Medium) },
             supportingContent = { cr.client?.let { Text(it) } },
             leadingContent = {
@@ -252,6 +256,7 @@ private fun CredentialResultCard(cr: CredentialSummary, onClick: () -> Unit) {
 private fun KbArticleResultCard(kb: KbArticleSearchResult, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onClick) {
         ListItem(
+            colors = cardListColors(),
             headlineContent = { Text(kb.title, fontWeight = FontWeight.Medium) },
             leadingContent = {
                 Surface(

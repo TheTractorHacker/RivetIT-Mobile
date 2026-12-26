@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.contracts
 
+import com.foleyit.itflow.ui.components.cardListColors
 import android.content.ActivityNotFoundException
 import com.foleyit.itflow.ui.util.userMessage
 import android.content.Context
@@ -225,6 +226,7 @@ private fun AllowanceRow(label: String, period: ContractAllowancePeriod) {
 private fun DocumentRow(doc: ContractDocument, context: Context) {
     Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
         ListItem(
+            colors = cardListColors(),
             leadingContent = { Icon(Icons.Outlined.AttachFile, null, tint = MaterialTheme.colorScheme.outline) },
             headlineContent = { Text(doc.name, fontWeight = FontWeight.Medium) },
             supportingContent = { Text(fmtDate(doc.uploadedAt), style = MaterialTheme.typography.labelSmall) },

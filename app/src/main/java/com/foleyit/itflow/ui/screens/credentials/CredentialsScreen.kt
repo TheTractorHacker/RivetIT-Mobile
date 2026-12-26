@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.credentials
 
+import com.foleyit.itflow.ui.components.cardListColors
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -148,6 +149,7 @@ fun CredentialsScreen(navController: NavController) {
                         items(ls.items, key = { it.id }) { c ->
                             Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = { navController.navigate(Screen.CredDetail.go(c.id)) }) {
                                 ListItem(
+                                    colors = cardListColors(),
                                     headlineContent = { Text(c.name, fontWeight = FontWeight.Medium) },
                                     supportingContent = c.uri?.takeIf { it.isNotBlank() }?.let { uri -> { Text(uri, maxLines = 1) } },
                                     leadingContent = {

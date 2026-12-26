@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.clients
 
+import com.foleyit.itflow.ui.components.cardListColors
 import android.content.Intent
 import com.foleyit.itflow.ui.util.userMessage
 import android.net.Uri
@@ -203,6 +204,7 @@ private fun ClientTicketsTab(clientId: Int, navController: NavController) {
 private fun TicketRow(t: TicketSummary, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth(), onClick = onClick, shape = MaterialTheme.shapes.large) {
         ListItem(
+            colors = cardListColors(),
             headlineContent = { Text(t.subject, maxLines = 1) },
             supportingContent = { Text("#${t.number} · ${t.status ?: ""}") },
             trailingContent = {
@@ -224,6 +226,7 @@ private fun ClientContactsTab(contacts: List<Contact>, context: android.content.
         items(contacts) { c ->
             Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
                 ListItem(
+                    colors = cardListColors(),
                     headlineContent = { Text(c.name, fontWeight = FontWeight.Medium) },
                     supportingContent = {
                         Column {
@@ -264,6 +267,7 @@ private fun ClientAssetsTab(clientId: Int, navController: NavController) {
                 items(assets) { a ->
                     Card(modifier = Modifier.fillMaxWidth(), onClick = { navController.navigate(Screen.AssetDetail.go(a.id)) }, shape = MaterialTheme.shapes.large) {
                         ListItem(
+                            colors = cardListColors(),
                             headlineContent = { Text(a.name, fontWeight = FontWeight.Medium) },
                             supportingContent = { Text(listOfNotNull(a.make, a.model).joinToString(" ")) },
                             trailingContent = {
@@ -384,6 +388,7 @@ private fun ClientCredentialsTab(clientId: Int, navController: NavController) {
                 items(creds) { c ->
                     Card(modifier = Modifier.fillMaxWidth(), onClick = { navController.navigate(Screen.CredDetail.go(c.id)) }, shape = MaterialTheme.shapes.large) {
                         ListItem(
+                            colors = cardListColors(),
                             headlineContent = { Text(c.name, fontWeight = FontWeight.Medium) },
                             supportingContent = c.uri?.takeIf { it.isNotBlank() }?.let { uri -> { Text(uri, maxLines = 1) } },
                             leadingContent = { Icon(Icons.Outlined.Lock, null,
@@ -416,6 +421,7 @@ private fun ClientContractsTab(clientId: Int, navController: NavController) {
                         onClick = { navController.navigate(Screen.ContractDetail.go(c.id)) }
                     ) {
                         ListItem(
+                            colors = cardListColors(),
                             headlineContent = { Text(c.name ?: "", fontWeight = FontWeight.Medium) },
                             supportingContent = { Text("${c.type ?: ""} · ${c.status ?: ""}") },
                             leadingContent = { Icon(Icons.Outlined.Description, null,
@@ -449,6 +455,7 @@ private fun ClientFilesTab(clientId: Int, navController: NavController) {
                         shape = MaterialTheme.shapes.large
                     ) {
                         ListItem(
+                            colors = cardListColors(),
                             headlineContent = { Text("Outtake Form · #${f.ticketNumber}", fontWeight = FontWeight.Medium) },
                             supportingContent = {
                                 Column {
