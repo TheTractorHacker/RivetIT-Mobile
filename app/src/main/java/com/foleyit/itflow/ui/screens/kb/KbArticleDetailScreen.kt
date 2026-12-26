@@ -1,5 +1,7 @@
 package com.foleyit.itflow.ui.screens.kb
 
+import com.foleyit.itflow.R
+import android.webkit.WebResourceResponse
 import com.foleyit.itflow.ui.util.userMessage
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -83,6 +85,7 @@ private fun ArticleContent(article: KbArticleDetail, modifier: Modifier = Modifi
             background = scheme.background.toCss(), text = scheme.onBackground.toCss(),
             muted = scheme.onSurfaceVariant.toCss(), link = scheme.primary.toCss(),
             border = scheme.outlineVariant.toCss(), codeBackground = scheme.surfaceContainerHigh.toCss(), dark = dark,
+            panel = scheme.surfaceContainer.toCss(),
         )
     }
     // Built once per article/theme. Rebuilding on every recomposition made the page reload and jump back to the top.
@@ -107,6 +110,19 @@ private fun ArticleContent(article: KbArticleDetail, modifier: Modifier = Modifi
                 isHorizontalScrollBarEnabled = false
                 overScrollMode = View.OVER_SCROLL_NEVER
                 webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                        val url = request.url.toString()
+                        if (!url.startsWith(KB_FONT_PREFIX)) return null
+                        val res = when (url.removePrefix(KB_FONT_PREFIX)) {
+                            "semibold.ttf" -> R.font.ibm_plex_sans_semibold
+                            "bold.ttf" -> R.font.ibm_plex_sans_bold
+                            else -> R.font.ibm_plex_sans_regular
+                        }
+                        // The page's origin is the server, so the font needs CORS permission to be used.
+                        return WebResourceResponse("font/ttf", null, context.resources.openRawResource(res))
+                            .apply { responseHeaders = mapOf("Access-Control-Allow-Origin" to "*") }
+                    }
+
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                         val url = request.url.toString()
                         if (url.startsWith(CREDENTIAL_LINK_PREFIX)) {

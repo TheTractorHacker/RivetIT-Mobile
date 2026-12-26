@@ -81,7 +81,7 @@ fun TicketTag(ticket: TicketSummary, nowMs: Long = System.currentTimeMillis()) {
 
 /** One ticket in any list: department tile, who and number, subject, assignee. */
 @Composable
-fun TicketRow(ticket: TicketSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TicketRow(ticket: TicketSummary, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Card(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onClick) {
         Row(Modifier.padding(14.dp)) {
             DepartmentTile(ticket.client)
@@ -107,6 +107,31 @@ fun TicketRow(ticket: TicketSummary, onClick: () -> Unit, modifier: Modifier = M
                     Text("Assigned to $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                 }
             }
+        }
+    }
+}
+
+/** A white list card: leading tile, title, optional second line and trailing content. */
+@Composable
+fun EntityRow(
+    title: String,
+    subtitle: String?,
+    onClick: () -> Unit,
+    leading: @Composable () -> Unit,
+    trailing: @Composable () -> Unit = {},
+) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onClick) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            leading()
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!subtitle.isNullOrBlank()) {
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            trailing()
         }
     }
 }

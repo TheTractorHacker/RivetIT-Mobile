@@ -1,5 +1,8 @@
 package com.foleyit.itflow.ui.screens.search
 
+import com.foleyit.itflow.ui.components.DepartmentTile
+import com.foleyit.itflow.ui.components.EntityRow
+import com.foleyit.itflow.ui.components.TicketRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -111,7 +114,7 @@ fun SearchScreen(navController: NavController) {
                     if (rr.tickets.isNotEmpty()) {
                         item { SectionHeader("Tickets", Icons.Outlined.ConfirmationNumber) }
                         items(rr.tickets) { t ->
-                            TicketResultCard(t) { navController.navigate(Screen.TicketDetail.go(t.id)) }
+                            TicketRow(t) { navController.navigate(Screen.TicketDetail.go(t.id)) }
                         }
                     }
                     if (rr.clients.isNotEmpty()) {
@@ -152,64 +155,10 @@ fun SearchScreen(navController: NavController) {
     }
 }
 
-/** Ticket result row — a thin priority-color accent bar, same idiom as TicketCard on the Tickets list screen. */
-@Composable
-private fun TicketResultCard(t: TicketSummary, onClick: () -> Unit) {
-    val priorityColor = MaterialTheme.statusColors.forPriority(t.priority)
-    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onClick) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                color = priorityColor,
-                shape = MaterialTheme.shapes.extraSmall,
-                modifier = Modifier.width(4.dp).height(40.dp)
-            ) {}
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "#${t.number} ${t.subject}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    "${t.status ?: ""} · ${t.client ?: ""}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.outline)
-        }
-    }
-}
-
-/** Client result row — initial-letter avatar tile, same idiom as the Clients list screen. */
+/** Client result row, same as the Departments list. */
 @Composable
 private fun ClientResultCard(c: ClientSummary, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onClick) {
-        ListItem(
-            headlineContent = { Text(c.name, fontWeight = FontWeight.Medium) },
-            leadingContent = {
-                Surface(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            c.name.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
-            },
-            trailingContent = { Icon(Icons.Outlined.ChevronRight, null) }
-        )
-    }
+    EntityRow(title = c.name, subtitle = null, onClick = onClick, leading = { DepartmentTile(c.name) })
 }
 
 /** Asset result row — device-icon tile so it reads distinctly from the ticket/client rows above it. */

@@ -153,11 +153,7 @@ private fun GradientTabIndicator(tabPositions: List<TabPosition>, selectedTabInd
             .width(indicatorWidth)
             .height(3.dp)
             .clip(MaterialTheme.shapes.small)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.inversePrimary)
-                )
-            )
+            .background(MaterialTheme.colorScheme.primary)
     )
 }
 

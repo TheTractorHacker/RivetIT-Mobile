@@ -825,26 +825,17 @@ private fun ReplyCard(reply: TicketReply, ticketId: Int, onDeleted: () -> Unit, 
     }
 
     Surface(
-        color = if (isNote) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.3f)
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        shape = MaterialTheme.shapes.medium,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (isNote) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f)
-            else MaterialTheme.colorScheme.outlineVariant
-        )
+        color = when {
+            isNote -> MaterialTheme.colorScheme.tertiaryContainer
+            isPublicReply -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surfaceContainer
+        },
+        shape = MaterialTheme.shapes.large,
+        shadowElevation = if (isNote || isPublicReply) 0.dp else 1.dp,
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(32.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(reply.by?.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                }
+                com.foleyit.itflow.ui.components.DepartmentTile(reply.by, size = 34.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(reply.by ?: "", style = MaterialTheme.typography.labelMedium,

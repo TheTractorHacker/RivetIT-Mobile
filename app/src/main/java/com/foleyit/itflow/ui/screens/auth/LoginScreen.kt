@@ -162,21 +162,11 @@ fun LoginScreen(prefs: AppPreferences, onLoggedIn: () -> Unit, onChangeServer: (
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
-            .windowInsetsPadding(WindowInsets.systemBars),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(64.dp))
-
-        com.foleyit.itflow.ui.components.BrandMark(76.dp)
-        Spacer(Modifier.height(24.dp))
-        Text("Sign in", style = MaterialTheme.typography.headlineMedium)
+    com.foleyit.itflow.ui.components.AuthScaffold {
+        Text("Sign in", style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(4.dp))
-        Text(serverUrl, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-        Spacer(Modifier.height(40.dp))
+        Text(serverUrl, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(20.dp))
 
         if (!requires2fa) {
             OutlinedTextField(value = username, onValueChange = { username = it },

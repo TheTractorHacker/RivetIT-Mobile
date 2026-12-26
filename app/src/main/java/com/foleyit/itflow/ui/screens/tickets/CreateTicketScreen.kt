@@ -455,20 +455,15 @@ fun CreateTicketScreen(navController: NavController, presetAssetId: Int = 0, pre
         ) {
             // Intro row
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val gradient = Brush.linearGradient(
-                    listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.inversePrimary),
-                    start = Offset.Zero,
-                    end = Offset.Infinite
-                )
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .background(gradient, MaterialTheme.shapes.small),
+                        .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.medium),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Outlined.ConfirmationNumber, null,
-                        tint = Color.White,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(22.dp)
                     )
                 }
