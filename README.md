@@ -35,6 +35,16 @@ Beta APKs are debug builds signed with the public, committed `app/debug.keystore
 
 ## Development
 
+### Releasing
+
+A `v*` tag builds a **draft** GitHub release with the signed APK. It is not public yet:
+
+1. Download it: `gh release download vX.Y.Z -p '*release.apk'` (needs write access).
+2. Install it over the previous release and check it.
+3. Publish it: `gh release edit vX.Y.Z --draft=false --latest`.
+
+Do not re-run the release job after publishing; it would turn the release back into a draft. `ios-v*` tags also make drafts.
+
 `main` is the RivetIT-Mobile branch. Pushes run lint and unit tests and produce a beta APK. Version tags also trigger a signed release build when the repository's signing secrets are configured. Run local checks with `./gradlew :app:testDebugUnitTest :app:lintDebug`.
 
 [Issue #9 screen audit](docs/issue-9-android-screen-audit.md) tracks UI review and device verification. The screenshots above were captured from a QA build (`./gradlew :app:assembleDebug -PqaScreenshots=true`), which is the only build that disables `FLAG_SECURE`.
