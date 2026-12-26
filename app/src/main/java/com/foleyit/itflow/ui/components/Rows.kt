@@ -135,3 +135,11 @@ fun EntityRow(
         }
     }
 }
+
+/** Search boxes and filters sit on the tinted page, so they are filled like the cards. */
+@Composable
+fun searchFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+)

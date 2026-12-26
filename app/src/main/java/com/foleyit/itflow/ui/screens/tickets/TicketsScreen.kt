@@ -126,7 +126,8 @@ fun TicketsScreen(navController: NavController) {
                     }
                 },
                 singleLine = true,
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = MaterialTheme.shapes.medium,
+                colors = com.foleyit.itflow.ui.components.searchFieldColors(),
                 textStyle = MaterialTheme.typography.bodyMedium
             )
             FilterChip(

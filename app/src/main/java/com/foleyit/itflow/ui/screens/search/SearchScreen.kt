@@ -77,7 +77,8 @@ fun SearchScreen(navController: NavController) {
                         placeholder = { Text("Search…", style = MaterialTheme.typography.bodyMedium) },
                         textStyle = MaterialTheme.typography.bodyMedium,
                         singleLine = true,
-                        shape = MaterialTheme.shapes.extraLarge,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = com.foleyit.itflow.ui.components.searchFieldColors(),
                         trailingIcon = {
                             if (query.isNotEmpty()) {
                                 IconButton(onClick = { query = ""; result = null; error = null },

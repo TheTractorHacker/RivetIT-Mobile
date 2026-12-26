@@ -78,7 +78,8 @@ fun KnowledgeBaseScreen(navController: NavController) {
                         }
                     },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = com.foleyit.itflow.ui.components.searchFieldColors(),
                     textStyle = MaterialTheme.typography.bodyMedium,
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { list.refresh() }),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -145,7 +146,7 @@ private fun KbArticleCard(article: KbArticleSummary, onClick: () -> Unit) {
         title = article.title,
         subtitle = listOfNotNull(
             article.categoryName, article.clientName,
-            fmtDate(article.updatedAt).takeIf { it.isNotBlank() }?.let { "Updated $it" },
+            fmtDate(article.updatedAt?.take(10)).takeIf { it.isNotBlank() }?.let { "Updated $it" },
         ).filter { it.isNotBlank() }.joinToString(" · "),
         onClick = onClick,
         leading = {

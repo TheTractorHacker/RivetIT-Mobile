@@ -82,10 +82,6 @@ fun RequestsScreen(navController: NavController) {
 private fun CatalogStage(ui: RequestUiState, vm: ServiceCatalogViewModel) {
     val load = ui.load
     Column(Modifier.fillMaxSize()) {
-        Text(
-            stringResource(R.string.requests_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
-        )
         when {
             load.isInitialLoading -> LoadingScreen()
             load.isInitialError -> ErrorScreen(userMessage(load.error!!), onRetry = vm::refresh)

@@ -40,7 +40,8 @@ fun ClientsScreen(navController: NavController) {
                 if (search.isNotEmpty()) IconButton(onClick = { search = ""; list.onSearchChanged("") }) { Icon(Icons.Outlined.Clear, "Clear search") }
             },
             singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = MaterialTheme.shapes.medium,
+            colors = com.foleyit.itflow.ui.components.searchFieldColors(),
         )
         val ls = list.state
         when {
