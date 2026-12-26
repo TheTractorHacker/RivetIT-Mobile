@@ -10,6 +10,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 /** Stored theme preference values (see AppPreferences.THEME_MODE). */
@@ -50,44 +52,41 @@ private const val ERR_CONTAINER_DARK = 0xFF93000A
 private const val ON_ERR_CONTAINER_DARK = 0xFFFFDAD6
 
 private val TealLight = lightColorScheme(
-    primary = Color(0xFF006875), onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF97F0FF), onPrimaryContainer = Color(0xFF001F24),
-    secondary = Color(0xFF4A6267), onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFCCE7EC), onSecondaryContainer = Color(0xFF051F23),
-    tertiary = Color(0xFF525E7A), onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFDAE2FF), onTertiaryContainer = Color(0xFF0D1B36),
+    primary = Color(0xFF00665E), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDCEEEA), onPrimaryContainer = Color(0xFF00332E),
+    secondary = Color(0xFF4A635F), onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFDCEEEA), onSecondaryContainer = Color(0xFF00332E),
+    tertiary = Color(0xFF8A4B00), onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFCEBCB), onTertiaryContainer = Color(0xFF2B1D00),
     error = Color(ERR_LIGHT), onError = Color(ON_ERR_LIGHT),
     errorContainer = Color(ERR_CONTAINER_LIGHT), onErrorContainer = Color(ON_ERR_CONTAINER_LIGHT),
-    background = Color(0xFFF5FAFA), onBackground = Color(0xFF191C1D),
-    surface = Color(0xFFF5FAFA), onSurface = Color(0xFF191C1D),
-    surfaceVariant = Color(0xFFDBE4E6), onSurfaceVariant = Color(0xFF3F484A),
-    outline = Color(0xFF6F797B), outlineVariant = Color(0xFFBFC8CA),
-    inverseSurface = Color(0xFF2D3132), inverseOnSurface = Color(0xFFEFF1F1), inversePrimary = Color(0xFF4FD8EB),
-    // Teal-neutral surface container ladder (hand-tuned, not part of the reference CSS — it
-    // only specifies role colors, not these) so Compose doesn't fall back to stock M3's
-    // purple-tinted neutral gray for Card/Sheet/Menu containers next to a teal surface.
-    surfaceDim = Color(0xFFD3E9E9), surfaceBright = Color(0xFFF8FCFC),
-    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFEFF5F5),
-    surfaceContainer = Color(0xFFE9F0F0), surfaceContainerHigh = Color(0xFFE3EAEA), surfaceContainerHighest = Color(0xFFDEE4E4),
+    background = Color(0xFFF5F8F7), onBackground = Color(0xFF132624),
+    surface = Color(0xFFF5F8F7), onSurface = Color(0xFF132624),
+    surfaceVariant = Color(0xFFE4EDEB), onSurfaceVariant = Color(0xFF4C625F),
+    outline = Color(0xFF6B807D), outlineVariant = Color(0xFFD7E3E0),
+    inverseSurface = Color(0xFF26302F), inverseOnSurface = Color(0xFFEEF4F2), inversePrimary = Color(0xFF5ED3C4),
+    surfaceDim = Color(0xFFDCE6E4), surfaceBright = Color(0xFFFFFFFF),
+    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFFFFFFF), surfaceContainerHigh = Color(0xFFEDF3F1), surfaceContainerHighest = Color(0xFFFFFFFF),
 )
 
 private val TealDark = darkColorScheme(
-    primary = Color(0xFF4FD8EB), onPrimary = Color(0xFF00363D),
-    primaryContainer = Color(0xFF004E58), onPrimaryContainer = Color(0xFF97F0FF),
-    secondary = Color(0xFFB1CBD0), onSecondary = Color(0xFF1B343A),
-    secondaryContainer = Color(0xFF324B51), onSecondaryContainer = Color(0xFFCCE7EC),
-    tertiary = Color(0xFFBAC6E8), onTertiary = Color(0xFF232F4B),
-    tertiaryContainer = Color(0xFF3A4663), onTertiaryContainer = Color(0xFFDAE2FF),
+    primary = Color(0xFF5ED3C4), onPrimary = Color(0xFF00251F),
+    primaryContainer = Color(0xFF173B37), onPrimaryContainer = Color(0xFFB8EFE7),
+    secondary = Color(0xFFB1CCC7), onSecondary = Color(0xFF1C3531),
+    secondaryContainer = Color(0xFF1F3F3B), onSecondaryContainer = Color(0xFFCDE8E3),
+    tertiary = Color(0xFFFFC46B), onTertiary = Color(0xFF442B00),
+    tertiaryContainer = Color(0xFF3A2A10), onTertiaryContainer = Color(0xFFFFDEA8),
     error = Color(ERR_DARK), onError = Color(ON_ERR_DARK),
     errorContainer = Color(ERR_CONTAINER_DARK), onErrorContainer = Color(ON_ERR_CONTAINER_DARK),
-    background = Color(0xFF191C1D), onBackground = Color(0xFFE1E3E3),
-    surface = Color(0xFF191C1D), onSurface = Color(0xFFE1E3E3),
-    surfaceVariant = Color(0xFF3F484A), onSurfaceVariant = Color(0xFFBFC8CA),
-    outline = Color(0xFF899294), outlineVariant = Color(0xFF3F484A),
-    inverseSurface = Color(0xFFE1E3E3), inverseOnSurface = Color(0xFF2D3132), inversePrimary = Color(0xFF006875),
-    surfaceDim = Color(0xFF0E1010), surfaceBright = Color(0xFF393F42),
-    surfaceContainerLowest = Color(0xFF0F1213), surfaceContainerLow = Color(0xFF1D2021),
-    surfaceContainer = Color(0xFF212425), surfaceContainerHigh = Color(0xFF2B2F30), surfaceContainerHighest = Color(0xFF363A3B),
+    background = Color(0xFF0A1413), onBackground = Color(0xFFE4F0EE),
+    surface = Color(0xFF0A1413), onSurface = Color(0xFFE4F0EE),
+    surfaceVariant = Color(0xFF263B38), onSurfaceVariant = Color(0xFF9DB6B2),
+    outline = Color(0xFF7D9894), outlineVariant = Color(0xFF233937),
+    inverseSurface = Color(0xFFE4F0EE), inverseOnSurface = Color(0xFF1B2A28), inversePrimary = Color(0xFF00665E),
+    surfaceDim = Color(0xFF050C0B), surfaceBright = Color(0xFF2C423F),
+    surfaceContainerLowest = Color(0xFF07100F), surfaceContainerLow = Color(0xFF132322),
+    surfaceContainer = Color(0xFF132322), surfaceContainerHigh = Color(0xFF1B302E), surfaceContainerHighest = Color(0xFF132322),
 )
 
 // Optional blue/cyan/green palette (persisted id "foleyit" kept for existing installs).
@@ -248,14 +247,29 @@ private val VioletDark = darkColorScheme(
 // "full/999" radius (buttons, avatars, nav pills, FAB) has no slot in Shapes — use CircleShape
 // or RoundedCornerShape(percent = 50) directly at the call site, same as full-bleed radii today.
 val ITFlowShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(18.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-fun colorSchemeFor(seed: ColorSeed, darkTheme: Boolean): ColorScheme = when (seed) {
+/** The amber of the create button and the main action on dark surfaces; the same in every palette. */
+val Amber = Color(0xFFF5B942)
+val OnAmber = Color(0xFF2B1D00)
+
+/** Deep shade of the palette for the dock and the feature card. */
+fun ColorScheme.deep(): Color =
+    if (background.luminance() > 0.5f) lerp(primary, Color.Black, 0.42f) else lerp(primary, Color.Black, 0.72f)
+
+/** Cards are white on a tinted page in every light palette; dark cards sit one step above the page. */
+private fun ColorScheme.withCards(dark: Boolean): ColorScheme =
+    if (dark) copy(surfaceContainerHighest = surfaceContainer)
+    else copy(surfaceContainer = Color.White, surfaceContainerHighest = Color.White)
+
+fun colorSchemeFor(seed: ColorSeed, darkTheme: Boolean): ColorScheme = paletteFor(seed, darkTheme).withCards(darkTheme)
+
+private fun paletteFor(seed: ColorSeed, darkTheme: Boolean): ColorScheme = when (seed) {
     ColorSeed.FOLEYIT -> if (darkTheme) FoleyitDark else FoleyitLight
     ColorSeed.TEAL -> if (darkTheme) TealDark else TealLight
     ColorSeed.SUNSET -> if (darkTheme) SunsetDark else SunsetLight
@@ -278,6 +292,6 @@ fun ITFlowTheme(
     val statusColors = statusColorsFor(colorScheme, darkTheme)
 
     CompositionLocalProvider(LocalStatusColors provides statusColors) {
-        MaterialTheme(colorScheme = colorScheme, shapes = ITFlowShapes, content = content)
+        MaterialTheme(colorScheme = colorScheme, shapes = ITFlowShapes, typography = ITFlowTypography, content = content)
     }
 }

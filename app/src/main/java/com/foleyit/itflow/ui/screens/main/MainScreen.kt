@@ -60,6 +60,7 @@ import com.foleyit.itflow.ui.screens.tickets.*
 import com.foleyit.itflow.ui.screens.search.SearchScreen
 import com.foleyit.itflow.ui.screens.reports.*
 import com.foleyit.itflow.ui.screens.scan.ScanBarcodeScreen
+import com.foleyit.itflow.ui.navigation.dockItems
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -259,6 +260,7 @@ fun MainScreen(
         contentWindowInsets = if (isRootScreen) ScaffoldDefaults.contentWindowInsets else WindowInsets(0, 0, 0, 0),
         topBar = {
             if (isRootScreen) {
+                val company = com.foleyit.itflow.ui.branding.LocalCompanyBranding.current.name
                 TopAppBar(
                     navigationIcon = {
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
@@ -273,18 +275,21 @@ fun MainScreen(
                         }
                     },
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            BrandMark(size = 28.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Text(com.foleyit.itflow.ui.branding.LocalCompanyBranding.current.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Column {
+                            Text(
+                                company, style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                screenTitle(currentRoute, userName), style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                     },
                     actions = {
                         IconButton(onClick = { navController.navigate(Screen.Search.route) }) {
                             Icon(Icons.Outlined.Search, "Search")
-                        }
-                        IconButton(onClick = { navController.navigate(Screen.Alerts.route) }) {
-                            Icon(Icons.Outlined.Warning, "Alerts")
                         }
                         IconButton(onClick = { navController.navigate(Screen.Notifications.route) }) {
                             Box {
@@ -301,21 +306,38 @@ fun MainScreen(
         bottomBar = {
             if (currentRoute in BOTTOM_NAV_ROUTES) {
                 val hierarchy = currentDest?.destination?.hierarchy
+                val canTicket = capabilities.canWrite(com.foleyit.itflow.data.Capabilities.SUPPORT)
+                val canRequest = capabilities.canRequest()
+                var showCreate by remember { mutableStateOf(false) }
                 FloatingBottomNavBar(
-                    items = bottomNavItems.filter {
-                        when (it.screen.route) {
-                            Screen.Tickets.route, Screen.Appointments.route ->
-                                capabilities.canView(com.foleyit.itflow.data.Capabilities.SUPPORT)
-                            Screen.Clients.route -> capabilities.canView(com.foleyit.itflow.data.Capabilities.CLIENT)
-                            Screen.Assets.route -> capabilities.canView(com.foleyit.itflow.data.Capabilities.ASSETS)
-                            else -> true
-                        }
-                    },
+                    items = dockItems(
+                        canTickets = capabilities.canView(com.foleyit.itflow.data.Capabilities.SUPPORT),
+                        canApprove = capabilities.canUseApprovals(),
+                        canDepartments = capabilities.canView(com.foleyit.itflow.data.Capabilities.CLIENT),
+                        canAssets = capabilities.canView(com.foleyit.itflow.data.Capabilities.ASSETS),
+                    ),
                     isSelected = { item ->
-                        hierarchy?.any { it.route == item.screen.route } == true || currentRoute == item.screen.route
+                        // Equipment lives under Directory, so its screen keeps that tab lit.
+                        val route = if (currentRoute == Screen.Assets.route && item.screen == Screen.Clients) Screen.Clients.route else currentRoute
+                        hierarchy?.any { it.route == item.screen.route } == true || route == item.screen.route
                     },
                     onSelect = ::navigateToTab,
+                    badgeFor = { if (it.screen == Screen.Approvals) approvalsCount else 0 },
+                    onCreate = if (!canTicket && !canRequest) null else ({
+                        when {
+                            canTicket && canRequest -> showCreate = true
+                            canTicket -> navController.navigate(Screen.CreateTicket.route)
+                            else -> navController.navigate(Screen.Requests.route)
+                        }
+                    }),
                 )
+                if (showCreate) {
+                    CreateSheet(
+                        onDismiss = { showCreate = false },
+                        onTicket = { showCreate = false; navController.navigate(Screen.CreateTicket.route) },
+                        onRequest = { showCreate = false; navController.navigate(Screen.Requests.route) },
+                    )
+                }
             }
         }
     ) { padding ->
@@ -328,6 +350,17 @@ fun MainScreen(
         }
         // The timer follows the technician: on the other tabs a thin strip shows it while it runs
         // (Home has its own Now card, and ticket screens carry their own timer bar).
+        if ((currentRoute == Screen.Clients.route || currentRoute == Screen.Assets.route) &&
+            capabilities.canView(com.foleyit.itflow.data.Capabilities.CLIENT) &&
+            capabilities.canView(com.foleyit.itflow.data.Capabilities.ASSETS)
+        ) {
+            DirectorySwitch(equipment = currentRoute == Screen.Assets.route) { equipment ->
+                navController.navigate(if (equipment) Screen.Assets.route else Screen.Clients.route) {
+                    popUpTo(navController.graph.findStartDestination().id)
+                    launchSingleTop = true
+                }
+            }
+        }
         if (isRootScreen && currentRoute != Screen.Dashboard.route) {
             RunningTimerStrip(onOpen = { id -> navController.navigate(Screen.TicketDetail.go(id)) })
         }
@@ -506,4 +539,66 @@ private fun RequireFeature(
     else com.foleyit.itflow.ui.components.EmptyScreen(
         androidx.compose.ui.res.stringResource(com.foleyit.itflow.R.string.no_access), Icons.Outlined.Lock
     )
+}
+
+private fun screenTitle(route: String?, userName: String): String = when (route) {
+    Screen.Dashboard.route -> {
+        val part = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+            in 5..11 -> "Morning"
+            in 12..16 -> "Afternoon"
+            else -> "Evening"
+        }
+        val first = userName.trim().substringBefore(' ')
+        if (first.isEmpty()) "Home" else "$part, $first"
+    }
+    Screen.Tickets.route -> "Tickets"
+    Screen.Clients.route, Screen.Assets.route -> "Directory"
+    Screen.Projects.route -> "Projects"
+    Screen.Contracts.route -> "Contracts"
+    Screen.Appointments.route -> "Appointments"
+    Screen.Notifications.route -> "Notifications"
+    Screen.Alerts.route -> "Alerts"
+    Screen.Approvals.route, Screen.ApprovalDetail.route -> "Approvals"
+    Screen.Requests.route -> "Requests"
+    Screen.MyTasks.route -> "My tasks"
+    else -> ""
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DirectorySwitch(equipment: Boolean, onChange: (Boolean) -> Unit) {
+    SingleChoiceSegmentedButtonRow(
+        Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+    ) {
+        listOf("Departments", "Equipment").forEachIndexed { index, label ->
+            SegmentedButton(
+                selected = equipment == (index == 1),
+                onClick = { if (equipment != (index == 1)) onChange(index == 1) },
+                shape = SegmentedButtonDefaults.itemShape(index, 2),
+            ) { Text(label) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CreateSheet(onDismiss: () -> Unit, onTicket: () -> Unit, onRequest: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Card(onClick = onTicket, modifier = Modifier.fillMaxWidth()) {
+                ListItem(
+                    headlineContent = { Text("New ticket") },
+                    supportingContent = { Text("Log a problem or a job") },
+                    leadingContent = { Icon(Icons.Outlined.ConfirmationNumber, null) },
+                )
+            }
+            Card(onClick = onRequest, modifier = Modifier.fillMaxWidth()) {
+                ListItem(
+                    headlineContent = { Text("New request") },
+                    supportingContent = { Text("Pick from the service catalogue") },
+                    leadingContent = { Icon(Icons.Outlined.AddTask, null) },
+                )
+            }
+        }
+    }
 }

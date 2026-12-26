@@ -35,7 +35,7 @@ import com.foleyit.itflow.ui.components.pressScale
 import com.foleyit.itflow.ui.navigation.Screen
 import com.foleyit.itflow.ui.theme.forPriority
 import com.foleyit.itflow.ui.theme.statusColors
-import com.foleyit.itflow.ui.util.fmtDate
+import com.foleyit.itflow.ui.components.TicketRow
 import com.foleyit.itflow.ui.util.rememberPagedList
 import com.foleyit.itflow.ui.util.userMessage
 
@@ -99,36 +99,8 @@ fun TicketsScreen(navController: NavController) {
         runCatching { savedViews = ApiClient.service().getSavedTicketViews() }
     }
 
+    // Creating a ticket or request lives on the dock's amber button.
     Scaffold(
-        floatingActionButton = {
-            if (com.foleyit.itflow.data.LocalCapabilities.current.canWrite(com.foleyit.itflow.data.Capabilities.SUPPORT)) {
-            // With service requests available the FAB opens a small create menu; otherwise it creates a ticket directly.
-            val canRequest = com.foleyit.itflow.data.LocalCapabilities.current.canRequest()
-            var createMenu by remember { mutableStateOf(false) }
-            Box {
-                FloatingActionButton(
-                    onClick = { if (canRequest) createMenu = true else navController.navigate(Screen.CreateTicket.route) },
-                    modifier = Modifier.pressScale(0.90f),
-                ) {
-                    Icon(Icons.Outlined.Add, androidx.compose.ui.res.stringResource(
-                        if (canRequest) com.foleyit.itflow.R.string.fab_create_menu else com.foleyit.itflow.R.string.fab_new_ticket
-                    ))
-                }
-                DropdownMenu(expanded = createMenu, onDismissRequest = { createMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(androidx.compose.ui.res.stringResource(com.foleyit.itflow.R.string.fab_new_ticket)) },
-                        leadingIcon = { Icon(Icons.Outlined.ConfirmationNumber, null) },
-                        onClick = { createMenu = false; navController.navigate(Screen.CreateTicket.route) },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(androidx.compose.ui.res.stringResource(com.foleyit.itflow.R.string.nav_new_request)) },
-                        leadingIcon = { Icon(Icons.Outlined.AddTask, null) },
-                        onClick = { createMenu = false; navController.navigate(Screen.Requests.route) },
-                    )
-                }
-            }
-            }
-        }
     ) { scaffoldPadding ->
     // Only use bottom padding — top is handled by the outer MainScreen Scaffold
     CollapsingHeaderColumn(Modifier.fillMaxSize().padding(bottom = scaffoldPadding.calculateBottomPadding()), header = {
@@ -300,7 +272,7 @@ fun TicketsScreen(navController: NavController) {
                             }
                         }
                         items(group, key = { it.id }) { t ->
-                            TicketCard(t) { navController.navigate(Screen.TicketDetail.go(t.id)) }
+                            TicketRow(t, onClick = { navController.navigate(Screen.TicketDetail.go(t.id)) })
                             Spacer(Modifier.height(8.dp))
                         }
                     }
@@ -319,7 +291,7 @@ fun TicketsScreen(navController: NavController) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(ls.items, key = { it.id }) { t ->
-                        TicketCard(t) { navController.navigate(Screen.TicketDetail.go(t.id)) }
+                        TicketRow(t, onClick = { navController.navigate(Screen.TicketDetail.go(t.id)) })
                     }
                     if (ls.hasMore) {
                         item(key = "load_more") {
@@ -431,62 +403,4 @@ fun TicketsScreen(navController: NavController) {
         }
     }
     } // end Scaffold
-}
-
-@Composable
-fun TicketCard(ticket: TicketSummary, onClick: () -> Unit) {
-    val priorityColor = MaterialTheme.statusColors.forPriority(ticket.priority)
-    Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onClick) {
-        Row(modifier = Modifier.padding(16.dp)) {
-            Surface(
-                color = priorityColor,
-                shape = MaterialTheme.shapes.extraSmall,
-                modifier = Modifier.width(4.dp).height(64.dp)
-            ) {}
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("#${ticket.number}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary)
-                    ticket.assignedTo?.let { assigned ->
-                        Spacer(Modifier.width(8.dp))
-                        Icon(Icons.Outlined.Person, null,
-                            modifier = Modifier.size(12.dp),
-                            tint = MaterialTheme.colorScheme.outline)
-                        Spacer(Modifier.width(2.dp))
-                        Text(assigned, style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline)
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(ticket.subject,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 2)
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!ticket.client.isNullOrBlank()) {
-                        Icon(Icons.Outlined.Business, null,
-                            modifier = Modifier.size(13.dp),
-                            tint = MaterialTheme.colorScheme.outline)
-                        Spacer(Modifier.width(4.dp))
-                        Text(ticket.client ?: "",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    ticket.dueAt?.let { due ->
-                        Icon(Icons.Outlined.Schedule, null,
-                            modifier = Modifier.size(13.dp),
-                            tint = MaterialTheme.colorScheme.outline)
-                        Spacer(Modifier.width(2.dp))
-                        Text(fmtDate(due), style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline)
-                    }
-                }
-            }
-            Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.outline)
-        }
-    }
 }
