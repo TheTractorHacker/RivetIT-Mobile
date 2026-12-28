@@ -17,6 +17,7 @@ sealed class Screen(val route: String) {
     object Tickets       : Screen("tickets")
     object TicketDetail  : Screen("tickets/{id}")    { fun go(id: Int) = "tickets/$id" }
     object TicketChat    : Screen("tickets/{id}/chat") { fun go(id: Int) = "tickets/$id/chat" }
+    object People        : Screen("people")
     object Clients       : Screen("clients")
     object ClientDetail  : Screen("clients/{id}")    { fun go(id: Int) = "clients/$id" }
     object Assets        : Screen("assets")

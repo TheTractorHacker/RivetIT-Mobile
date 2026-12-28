@@ -113,7 +113,12 @@ fun ApprovalsScreen(navController: NavController, openKey: String? = null) {
                                 }
                             }
                             items(ui.items, key = { it.key }) { item ->
-                                ApprovalCard(item, modifier = Modifier.animateItem()) { selectedKey = item.key; commentError = false }
+                                ApprovalCard(
+                                    item, modifier = Modifier.animateItem(), deciding = item.key in ui.deciding,
+                                    onApprove = { vm.decide(item, true, "") },
+                                    // Declining needs a reason, so it opens the detail where one is written.
+                                    onDecline = { selectedKey = item.key; commentError = false },
+                                ) { selectedKey = item.key; commentError = false }
                             }
                         }
                     }
@@ -161,18 +166,27 @@ private fun RiskChip(score: Int) {
 }
 
 @Composable
-private fun ApprovalCard(item: ApprovalItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ApprovalCard(
+    item: ApprovalItem, modifier: Modifier = Modifier, deciding: Boolean,
+    onApprove: () -> Unit, onDecline: () -> Unit, onClick: () -> Unit,
+) {
     Card(modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, onClick = onClick) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-            Text(
-                listOfNotNull(
-                    item.requester.takeIf { it.isNotBlank() }?.let { stringResource(R.string.approvals_requested_by, it) },
-                    item.requestedAt?.let { fmtDate(it) }?.takeIf { it.isNotBlank() },
-                ).joinToString(" • "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DepartmentTile(item.requester)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(item.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        listOfNotNull(
+                            item.requester.takeIf { it.isNotBlank() },
+                            item.requestedAt?.let { fmtDate(it) }?.takeIf { it.isNotBlank() },
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (item.summary.isNotBlank()) {
                 Text(item.summary, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
@@ -185,6 +199,14 @@ private fun ApprovalCard(item: ApprovalItem, modifier: Modifier = Modifier, onCl
                 item.riskScore?.let { RiskChip(it) }
                 item.step?.let { StatusChip(stringResource(R.string.approvals_step, it), MaterialTheme.statusColors.neutral) }
                 item.dueAt?.let { StatusChip(stringResource(R.string.approvals_due, fmtDate(it)), MaterialTheme.statusColors.caution) }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = onDecline, enabled = !deciding, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+                    Text(stringResource(R.string.approvals_reject))
+                }
+                Button(onClick = onApprove, enabled = !deciding, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+                    Text(stringResource(R.string.approvals_approve))
+                }
             }
         }
     }

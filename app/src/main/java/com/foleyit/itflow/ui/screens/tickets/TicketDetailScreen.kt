@@ -298,6 +298,20 @@ fun TicketDetailScreen(id: Int, navController: NavController) {
         }
     }
 
+    fun toggleTimer() {
+        if (timerRunning) {
+            ActiveTimer.pause(appContext)
+        } else {
+            state?.getOrNull()?.let { t ->
+                if (!ActiveTimer.start(appContext, t.id, t.number, t.subject, t.client)) {
+                    scope.launch {
+                        snackbar.showSnackbar("A timer is already running on #${timerSnap?.number}. Open that ticket to log or discard it.")
+                    }
+                }
+            }
+        }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -312,26 +326,6 @@ fun TicketDetailScreen(id: Int, navController: NavController) {
                     IconButton(onClick = { navController.navigate(Screen.TicketChat.go(id)) }) {
                         Icon(Icons.Outlined.Forum, "Live Chat")
                     }
-                    if (canWrite) IconButton(onClick = {
-                        if (timerRunning) {
-                            ActiveTimer.pause(appContext)
-                        } else {
-                            state?.getOrNull()?.let { t ->
-                                if (!ActiveTimer.start(appContext, t.id, t.number, t.subject, t.client)) {
-                                    scope.launch {
-                                        snackbar.showSnackbar("A timer is already running on #${timerSnap?.number}. Open that ticket to log or discard it.")
-                                    }
-                                }
-                            }
-                        }
-                    }) {
-                        Icon(
-                            if (timerRunning) Icons.Outlined.PauseCircle else Icons.Outlined.PlayCircle,
-                            "Timer",
-                            tint = if (timerRunning) MaterialTheme.colorScheme.primary
-                                   else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
                     if (canWrite && statuses.isNotEmpty()) {
                         IconButton(onClick = { showStatusPicker = true }) {
                             Icon(Icons.Outlined.SwapVert, "Change Status")
@@ -342,28 +336,38 @@ fun TicketDetailScreen(id: Int, navController: NavController) {
         },
         bottomBar = {
             if (state?.isSuccess == true && com.foleyit.itflow.data.LocalCapabilities.current.canWrite(com.foleyit.itflow.data.Capabilities.SUPPORT)) {
-            Surface(shadowElevation = 4.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .navigationBarsPadding(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+            val replyTo = state?.getOrNull()?.contactName?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
+            Surface(shadowElevation = 8.dp, shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (!isResolved && closedStatusId != null) {
-                        OutlinedButton(
-                            onClick = { showResolveConfirm = true },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp)); Text("Resolve")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = ::toggleTimer, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+                            Icon(if (timerRunning) Icons.Outlined.PauseCircle else Icons.Outlined.PlayCircle, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp)); Text(if (timerRunning) "Pause timer" else "Start timer")
+                        }
+                        if (!isResolved && closedStatusId != null) {
+                            FilledTonalButton(onClick = { showResolveConfirm = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+                                Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp)); Text("Resolve")
+                            }
                         }
                     }
-                    Button(
-                        onClick = { showReply = true },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.AutoMirrored.Outlined.StickyNote2, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp)); Text("Reply / note")
+                    // Looks like a message box; opens the full reply form (note or reply, time, files, status).
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            onClick = { showReply = true }, shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.background, modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) {
+                            Box(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
+                                Text(replyTo?.let { "Reply to $it, or add a note" } ?: "Reply or add a note",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                        }
+                        FilledIconButton(onClick = { showReply = true }, modifier = Modifier.size(48.dp), shape = MaterialTheme.shapes.medium) {
+                            Icon(Icons.AutoMirrored.Outlined.Send, "Write a reply")
+                        }
                     }
                 }
             }
@@ -444,10 +448,30 @@ fun TicketDetailScreen(id: Int, navController: NavController) {
                                 Text(ticket.subject, style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.height(12.dp))
-                                ticket.client?.let { InfoRow(Icons.Outlined.Business, it) }
-                                ticket.assignedTo?.let { InfoRow(Icons.Outlined.PersonOutline, "Assigned: $it") }
-                                ticket.contactName?.let { InfoRow(Icons.Outlined.ContactPage, it) }
-                                ticket.contactPhone?.let { InfoRow(Icons.Outlined.Phone, it) }
+                                val who = ticket.contactName?.takeIf { it.isNotBlank() } ?: ticket.client
+                                if (who != null) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        com.foleyit.itflow.ui.components.DepartmentTile(who)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(who, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                            listOfNotNull(
+                                                ticket.client?.takeIf { it != who },
+                                                ticket.contactPhone?.takeIf { it.isNotBlank() },
+                                            ).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
+                                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                        ticket.contactPhone?.takeIf { it.isNotBlank() }?.let { phone ->
+                                            FilledTonalIconButton(onClick = {
+                                                appContext.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phone"))
+                                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                                            }) { Icon(Icons.Outlined.Phone, "Call $who") }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                }
+                                InfoRow(Icons.Outlined.PersonOutline, ticket.assignedTo?.takeIf { it.isNotBlank() }?.let { "Assigned: $it" } ?: "Unassigned")
                                 ticket.dueAt?.let { InfoRow(Icons.Outlined.Schedule, "Due: ${fmtDate(it)}") }
                                 ticket.createdAt?.let { InfoRow(Icons.Outlined.CalendarToday, "Opened: ${fmtDate(it)}") }
                             }

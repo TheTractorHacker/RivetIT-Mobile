@@ -62,6 +62,7 @@
     <string name="requests_empty">No requests are available</string>
     <string name="requests_no_matches">No requests match your search</string>
     <string name="requests_needs_approval">Needs approval</string>
+    <string name="requests_no_approval">No approval needed</string>
     <string name="requests_needs_approval_desc">This request needs approval before work starts.</string>
     <string name="requests_tile_desc">%1$s. %2$s</string>
     <string name="requests_required_marker">required</string>

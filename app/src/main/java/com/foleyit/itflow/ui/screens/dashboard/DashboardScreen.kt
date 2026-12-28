@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.dashboard
 
+import com.foleyit.itflow.data.repo.openTicketsByDepartment
 import com.foleyit.itflow.ui.util.userMessage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -106,6 +107,15 @@ fun DashboardScreen(navController: NavController) {
             val ranked = remember(dash.queue, nowMs / 60_000) { rankQueue(dash.queue, System.currentTimeMillis()) }
             // The ticket the feature card shows: the timer's ticket if one is running, else the top-ranked.
             val featured = timer?.let { t -> ranked.firstOrNull { it.id == t.ticketId } } ?: ranked.firstOrNull()
+            // The list carries no contact, so the one ticket on the card is read for a name and number to call.
+            val caller by produceState<Pair<String, String>?>(null, featured?.id) {
+                value = featured?.id?.let { id ->
+                    runCatching { ApiClient.service().getTicket(id) }.getOrNull()?.let { t ->
+                        t.contactPhone?.takeIf { it.isNotBlank() }?.let { (t.contactName.orEmpty()) to it }
+                    }
+                }
+            }
+            val byDepartment by produceState<Map<String, Int>?>(null, dash.allOpen) { value = openTicketsByDepartment() }
             val listed = ranked.filter { it.id != featured?.id && it.id != timer?.ticketId }
             val approvalsCount by FeatureBadges.shared.approvals.collectAsState()
             val approvals = remember(approvalsCount) { FeatureCache.shared.approvals?.items.orEmpty() }
@@ -123,6 +133,10 @@ fun DashboardScreen(navController: NavController) {
                         nowMs = nowMs,
                         featured = featured,
                         canWrite = canWrite,
+                        caller = caller,
+                        onCall = { phone ->
+                            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phone"))) }
+                        },
                         onOpen = { id -> navController.navigate(Screen.TicketDetail.go(id)) },
                         onPauseResume = { t ->
                             if (t.running) ActiveTimer.pause(context)
@@ -187,6 +201,11 @@ fun DashboardScreen(navController: NavController) {
                     }
                 }
 
+                byDepartment?.takeIf { it.size > 1 }?.let { counts ->
+                    item { SectionHeader("Open by department", "Directory") { navController.navigate(Screen.Clients.route) } }
+                    item { DepartmentBars(counts) }
+                }
+
                 if (canScan) {
                     item {
                         OutlinedButton(
@@ -247,6 +266,8 @@ private fun NowCard(
     nowMs: Long,
     featured: TicketSummary?,
     canWrite: Boolean,
+    caller: Pair<String, String>?,
+    onCall: (String) -> Unit,
     onOpen: (Int) -> Unit,
     onPauseResume: (TimerSnapshot) -> Unit,
     onStart: (TicketSummary) -> Unit,
@@ -269,7 +290,10 @@ private fun NowCard(
         }
         return
     }
-    Surface(color = deep, contentColor = on, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth(), shadowElevation = 6.dp) {
+    Surface(
+        onClick = { (timer?.ticketId ?: featured?.id)?.let(onOpen) },
+        color = deep, contentColor = on, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth(), shadowElevation = 6.dp,
+    ) {
         Column(Modifier.padding(18.dp)) {
             if (timer != null) {
                 Text(if (timer.running) "Timer running" else "Timer paused", style = MaterialTheme.typography.labelMedium, color = soft)
@@ -326,9 +350,39 @@ private fun NowCard(
                             Text("Start work")
                         }
                     }
-                    Button(onClick = { onOpen(featured.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), colors = ghost, shape = MaterialTheme.shapes.medium) {
-                        Text("Open ticket")
+                    if (caller != null) {
+                        val (name, phone) = caller
+                        Button(onClick = { onCall(phone) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), colors = ghost, shape = MaterialTheme.shapes.medium) {
+                            Icon(Icons.Outlined.Phone, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Call " + name.trim().substringBefore(' '), maxLines = 1)
+                        }
+                    } else {
+                        Button(onClick = { onOpen(featured.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), colors = ghost, shape = MaterialTheme.shapes.medium) {
+                            Text("Open ticket")
+                        }
                     }
+                }
+            }
+        }
+    }
+}
+
+/** The four departments with the most open tickets, as bars against the busiest one. */
+@Composable
+private fun DepartmentBars(counts: Map<String, Int>) {
+    val top = counts.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).take(4)
+    val most = top.firstOrNull()?.value?.coerceAtLeast(1) ?: 1
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            top.forEach { (name, open) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
+                    LinearProgressIndicator(progress = { open.toFloat() / most }, modifier = Modifier.weight(1f).height(8.dp).clip(CircleShape), drawStopIndicator = {})
+                    Spacer(Modifier.width(10.dp))
+                    Text("$open", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 }
             }
         }

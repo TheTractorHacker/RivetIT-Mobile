@@ -189,10 +189,11 @@ private fun CatalogRow(item: CatalogItem, modifier: Modifier, onClick: () -> Uni
             supportingContent = {
                 Column {
                     if (item.description.isNotBlank()) Text(item.description, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (item.requiresApproval) {
-                        Spacer(Modifier.height(4.dp))
-                        StatusChip(stringResource(R.string.requests_needs_approval), MaterialTheme.statusColors.info)
-                    }
+                    Text(
+                        stringResource(if (item.requiresApproval) R.string.requests_needs_approval else R.string.requests_no_approval),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (item.requiresApproval) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             },
             trailingContent = { Icon(Icons.Outlined.ChevronRight, null) },

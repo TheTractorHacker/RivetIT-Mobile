@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.tickets
 
+import com.foleyit.itflow.ui.components.searchFieldColors
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -410,7 +411,7 @@ fun CreateTicketScreen(navController: NavController, presetAssetId: Int = 0, pre
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {},
+                title = { Text("New ticket") },
                 navigationIcon = {
                     IconButton(onClick = ::goBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
@@ -453,183 +454,42 @@ fun CreateTicketScreen(navController: NavController, presetAssetId: Int = 0, pre
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Intro row
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.medium),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Outlined.ConfirmationNumber, null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(
-                        "Log a new ticket",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        "Capture the details so your team can jump on it",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            PickerField("Who is it for?", selectedClientName, "Choose a department (optional)", Icons.Outlined.Business) { showClientPicker = true }
+            PickerField(
+                null, selectedContactName, if (selectedClientId != null) "Primary contact (tap to search)" else "Choose a department first",
+                Icons.Outlined.Person, enabled = selectedClientId != null
+            ) { contactSearch = ""; showContactPicker = true }
+            PickerField(
+                "Their computer", selectedAssetName, if (selectedClientId == null) "Choose a department first" else "Link a device (optional)",
+                Icons.Outlined.Devices, enabled = selectedClientId != null
+            ) { assetSearch = ""; showAssetPicker = true }
 
-            // Details card
-            Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionLabel("Details")
-                    OutlinedTextField(
-                        value = subject, onValueChange = { subject = it },
-                        label = { Text("Subject *") },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = details, onValueChange = { details = it },
-                        label = { Text("Description") },
-                        modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 8
-                    )
-                }
+            FieldLabel("What is wrong?") {
+                OutlinedTextField(
+                    value = subject, onValueChange = { subject = it },
+                    placeholder = { Text("Subject *") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    shape = MaterialTheme.shapes.medium, colors = searchFieldColors()
+                )
             }
-
-            // Department & category card
-            Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-                Column {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel("Department")
-                        Surface(
-                            onClick = { showClientPicker = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest
-                        ) {
-                            Row(
-                                Modifier.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Outlined.Business, null, tint = MaterialTheme.colorScheme.outline)
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    selectedClientName.ifBlank { "Select department (optional)" },
-                                    color = if (selectedClientName.isBlank()) MaterialTheme.colorScheme.outline
-                                            else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.outline)
-                            }
-                        }
-                    }
-                    Column(
-                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        SectionLabel("Asset")
-                        Surface(
-                            onClick = { assetSearch = ""; showAssetPicker = true },
-                            enabled = selectedClientId != null,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest
-                        ) {
-                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Devices, null, tint = MaterialTheme.colorScheme.outline)
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    selectedAssetName.ifBlank { if (selectedClientId == null) "Choose a department first" else "Link an asset (optional)" },
-                                    color = if (selectedAssetName.isBlank()) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.outline)
-                            }
-                        }
-                    }
-                    Column(
-                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        SectionLabel("Contact")
-                        Surface(
-                            onClick = { contactSearch = ""; showContactPicker = true },
-                            enabled = selectedClientId != null,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest
-                        ) {
-                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.outline)
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    selectedContactName.ifBlank { if (selectedClientId != null) "Primary contact (tap to search)" else "Choose a department first" },
-                                    color = if (selectedContactName.isBlank()) MaterialTheme.colorScheme.outline
-                                            else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.outline)
-                            }
-                        }
-                    }
-                    if (categories?.getOrNull()?.isNotEmpty() == true || categories == null || categories?.isFailure == true) {
-                        val selectedCategoryName = categories?.getOrNull()?.firstOrNull { it.id == selectedCategoryId }?.name
-                        Column(
-                            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            SectionLabel("Category")
-                            Surface(
-                                onClick = { showCategoryPicker = true },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest
-                            ) {
-                                Row(
-                                    Modifier.padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.AutoMirrored.Outlined.Label, null, tint = MaterialTheme.colorScheme.outline)
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(
-                                        selectedCategoryName ?: "Select category (optional)",
-                                        color = if (selectedCategoryName == null) MaterialTheme.colorScheme.outline
-                                                else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.outline)
-                                }
-                            }
-                        }
+            FieldLabel("Details") {
+                OutlinedTextField(
+                    value = details, onValueChange = { details = it },
+                    placeholder = { Text("What happened, and since when?") },
+                    modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 8,
+                    shape = MaterialTheme.shapes.medium, colors = searchFieldColors()
+                )
+            }
+            FieldLabel("Priority") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("low" to "Low", "medium" to "Medium", "high" to "High", "critical" to "Critical").forEach { (value, label) ->
+                        PriorityTile(label, priority == value, { priority = value }, Modifier.weight(1f))
                     }
                 }
             }
-
-            // Priority card
-            Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SectionLabel("Priority")
-                    val priorities = listOf("low" to "Low", "medium" to "Medium",
-                                             "high" to "High", "critical" to "Critical")
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        priorities.chunked(2).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { (value, label) ->
-                                    PriorityTile(
-                                        label = label,
-                                        selected = priority == value,
-                                        color = MaterialTheme.statusColors.forPriority(value),
-                                        onClick = { priority = value },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+            if (categories?.getOrNull()?.isNotEmpty() == true || categories == null || categories?.isFailure == true) {
+                PickerField("Category", categories?.getOrNull()?.firstOrNull { it.id == selectedCategoryId }?.name.orEmpty(), "Choose a category (optional)",
+                    Icons.AutoMirrored.Outlined.Label) { showCategoryPicker = true }
             }
 
             error?.let {
@@ -641,39 +501,50 @@ fun CreateTicketScreen(navController: NavController, presetAssetId: Int = 0, pre
 }
 
 @Composable
-private fun PriorityTile(
-    label: String,
-    selected: Boolean,
-    color: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun FieldLabel(label: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+        content()
+    }
+}
+
+/** A field that opens a chooser. Without a [label] it belongs to the field above. */
+@Composable
+private fun PickerField(
+    label: String?, value: String, placeholder: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
+    enabled: Boolean = true, onClick: () -> Unit,
 ) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        color = if (selected) color.copy(alpha = 0.12f) else Color.Transparent,
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) color else MaterialTheme.colorScheme.outlineVariant
-        )
-    ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+    val field: @Composable () -> Unit = {
+        Surface(
+            onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .background(color, CircleShape)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, tint = MaterialTheme.colorScheme.outline)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    value.ifBlank { placeholder },
+                    color = if (value.isBlank()) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.outline)
+            }
+        }
+    }
+    if (label == null) field() else FieldLabel(label) { field() }
+}
+
+/** One of the four priorities, filled when chosen. */
+@Composable
+private fun PriorityTile(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick, modifier = modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium,
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+    ) {
+        Box(Modifier.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
