@@ -194,6 +194,31 @@ fun ProjectDetailScreen(id: Int, navController: NavController) {
                         }
                     }
 
+                    // Progress
+                    if (topTasks.isNotEmpty() || p.tickets.isNotEmpty()) {
+                        item {
+                            Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Row(Modifier.fillMaxWidth()) {
+                                        Text("$tasksCompleted of ${topTasks.size} tasks done", style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                        fmtDate(p.dueAt).takeIf { it.isNotBlank() }?.let {
+                                            Text("Due $it", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    if (topTasks.isNotEmpty()) {
+                                        ProgressBarRow("Tasks", tasksCompleted, topTasks.size)
+                                        Spacer(Modifier.height(8.dp))
+                                    }
+                                    if (p.tickets.isNotEmpty()) {
+                                        ProgressBarRow("Tickets", ticketsClosed, p.tickets.size)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Dates / planning
                     item {
                         Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
@@ -216,24 +241,6 @@ fun ProjectDetailScreen(id: Int, navController: NavController) {
                                 Column(Modifier.padding(16.dp)) {
                                     SectionLabel("Description")
                                     Text(p.description, style = MaterialTheme.typography.bodyMedium)
-                                }
-                            }
-                        }
-                    }
-
-                    // Progress
-                    if (topTasks.isNotEmpty() || p.tickets.isNotEmpty()) {
-                        item {
-                            Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-                                Column(Modifier.padding(16.dp)) {
-                                    SectionLabel("Progress")
-                                    if (topTasks.isNotEmpty()) {
-                                        ProgressBarRow("Tasks", tasksCompleted, topTasks.size)
-                                        Spacer(Modifier.height(8.dp))
-                                    }
-                                    if (p.tickets.isNotEmpty()) {
-                                        ProgressBarRow("Tickets", ticketsClosed, p.tickets.size)
-                                    }
                                 }
                             }
                         }

@@ -124,7 +124,9 @@ interface ApiService {
         @Query("onsite") onsite: Int? = null,
         @Query("category_id") categoryId: Int? = null,
         @Query("overdue") overdue: Int? = null,
-        @Query("due_today") dueToday: Int? = null
+        @Query("due_today") dueToday: Int? = null,
+        @Query("assigned") assigned: String? = null,
+        @Query("limit") limit: Int? = null
     ): TicketsResponse
 
     // Ticket live chat
@@ -183,7 +185,8 @@ interface ApiService {
     suspend fun getContacts(
         @Query("client_id") clientId: Int? = null,
         @Query("search") search: String = "",
-        @Query("limit") limit: Int = 50
+        @Query("limit") limit: Int = 50,
+        @Query("page") page: Int = 1
     ): ContactsResponse
 
     // Clients
