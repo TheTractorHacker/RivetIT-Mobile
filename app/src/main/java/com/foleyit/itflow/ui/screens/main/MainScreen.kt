@@ -73,7 +73,7 @@ private val ContentMaxWidth = 840.dp
 // Routes that show the main app bar. Credentials is deliberately absent: it draws its own
 // back-arrow header (it is behind a biometric gate), so listing it here stacked two app bars.
 private val ROOT_ROUTES = setOf(
-    Screen.Dashboard.route, Screen.Tickets.route, Screen.Clients.route,
+    Screen.Dashboard.route, Screen.Tickets.route, Screen.Clients.route, Screen.People.route,
     Screen.Assets.route, Screen.Projects.route, Screen.Contracts.route, Screen.Appointments.route,
     Screen.Notifications.route, Screen.Alerts.route,
     Screen.Approvals.route, Screen.ApprovalDetail.route, Screen.Requests.route, Screen.MyTasks.route
@@ -81,7 +81,7 @@ private val ROOT_ROUTES = setOf(
 
 // The 5 true root screens — only these show the floating bottom nav (the rest of ROOT_ROUTES
 // gets the brand top bar but is reached via the drawer, not a persistent tab).
-private val BOTTOM_NAV_ROUTES = bottomNavItems.map { it.screen.route }.toSet()
+private val BOTTOM_NAV_ROUTES = bottomNavItems.map { it.screen.route }.toSet() + Screen.People.route
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -319,7 +319,8 @@ fun MainScreen(
                     ),
                     isSelected = { item ->
                         // Equipment lives under Directory, so its screen keeps that tab lit.
-                        val route = if (currentRoute == Screen.Assets.route && item.screen == Screen.Clients) Screen.Clients.route else currentRoute
+                        val inDirectory = currentRoute == Screen.Assets.route || currentRoute == Screen.People.route
+                        val route = if (inDirectory && item.screen == Screen.Clients) Screen.Clients.route else currentRoute
                         hierarchy?.any { it.route == item.screen.route } == true || route == item.screen.route
                     },
                     onSelect = ::navigateToTab,
@@ -351,12 +352,14 @@ fun MainScreen(
         }
         // The timer follows the technician: on the other tabs a thin strip shows it while it runs
         // (Home has its own Now card, and ticket screens carry their own timer bar).
-        if ((currentRoute == Screen.Clients.route || currentRoute == Screen.Assets.route) &&
-            capabilities.canView(com.foleyit.itflow.data.Capabilities.CLIENT) &&
-            capabilities.canView(com.foleyit.itflow.data.Capabilities.ASSETS)
-        ) {
-            DirectorySwitch(equipment = currentRoute == Screen.Assets.route) { equipment ->
-                navController.navigate(if (equipment) Screen.Assets.route else Screen.Clients.route) {
+        val directoryTabs = listOfNotNull(
+            (Screen.Clients to "Departments").takeIf { capabilities.canView(com.foleyit.itflow.data.Capabilities.CLIENT) },
+            (Screen.People to "People").takeIf { capabilities.canView(com.foleyit.itflow.data.Capabilities.CLIENT) },
+            (Screen.Assets to "Equipment").takeIf { capabilities.canView(com.foleyit.itflow.data.Capabilities.ASSETS) },
+        )
+        if (directoryTabs.size > 1 && directoryTabs.any { it.first.route == currentRoute }) {
+            DirectorySwitch(directoryTabs.map { it.second }, selected = directoryTabs.indexOfFirst { it.first.route == currentRoute }) { index ->
+                navController.navigate(directoryTabs[index].first.route) {
                     popUpTo(navController.graph.findStartDestination().id)
                     launchSingleTop = true
                 }
@@ -395,6 +398,7 @@ fun MainScreen(
                 TicketChatScreen(it.arguments?.getString("id")?.toIntOrNull() ?: 0, navController)
             }
             composable(Screen.Clients.route) { ClientsScreen(navController) }
+            composable(Screen.People.route) { com.foleyit.itflow.ui.screens.clients.PeopleScreen() }
             composable(Screen.ClientDetail.route) {
                 ClientDetailScreen(it.arguments?.getString("id")?.toIntOrNull() ?: 0, navController)
             }
@@ -553,7 +557,7 @@ private fun screenTitle(route: String?, userName: String): String = when (route)
         if (first.isEmpty()) "Home" else "$part, $first"
     }
     Screen.Tickets.route -> "Tickets"
-    Screen.Clients.route, Screen.Assets.route -> "Directory"
+    Screen.Clients.route, Screen.People.route, Screen.Assets.route -> "Directory"
     Screen.Projects.route -> "Projects"
     Screen.Contracts.route -> "Contracts"
     Screen.Appointments.route -> "Appointments"
@@ -567,16 +571,16 @@ private fun screenTitle(route: String?, userName: String): String = when (route)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DirectorySwitch(equipment: Boolean, onChange: (Boolean) -> Unit) {
+private fun DirectorySwitch(labels: List<String>, selected: Int, onChange: (Int) -> Unit) {
     SingleChoiceSegmentedButtonRow(
         Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
-        listOf("Departments", "Equipment").forEachIndexed { index, label ->
+        labels.forEachIndexed { index, label ->
             SegmentedButton(
-                selected = equipment == (index == 1),
-                onClick = { if (equipment != (index == 1)) onChange(index == 1) },
-                shape = SegmentedButtonDefaults.itemShape(index, 2),
-            ) { Text(label) }
+                selected = selected == index,
+                onClick = { if (selected != index) onChange(index) },
+                shape = SegmentedButtonDefaults.itemShape(index, labels.size),
+            ) { Text(label, maxLines = 1) }
         }
     }
 }

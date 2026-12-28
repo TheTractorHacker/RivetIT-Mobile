@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.foleyit.itflow.data.api.ApiClient
 import com.foleyit.itflow.data.api.AssetDetail
+import com.foleyit.itflow.data.api.Contact
 import com.foleyit.itflow.ui.util.fmtDate
 import com.foleyit.itflow.ui.components.ErrorScreen
 import com.foleyit.itflow.ui.components.LoadingScreen
@@ -43,17 +44,21 @@ fun AssetDetailScreen(id: Int, navController: NavController) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
                     }
                 },
-                actions = {
-                    // Only once the asset has loaded: the new ticket needs the asset's department.
-                    if (state?.getOrNull()?.clientId != null) {
-                        TextButton(onClick = { navController.navigate(com.foleyit.itflow.ui.navigation.Screen.CreateTicketForAsset.go(id)) }) {
-                            Icon(Icons.Outlined.ConfirmationNumber, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Create ticket")
-                        }
-                    }
-                }
             )
+        },
+        bottomBar = {
+            // Only once the asset has loaded: the new ticket needs the asset's department.
+            if (state?.getOrNull()?.clientId != null) {
+                Button(
+                    onClick = { navController.navigate(com.foleyit.itflow.ui.navigation.Screen.CreateTicketForAsset.go(id)) },
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 50.dp),
+                    shape = MaterialTheme.shapes.medium,
+                ) {
+                    Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("New ticket")
+                }
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
@@ -103,6 +108,18 @@ fun AssetDetailScreen(id: Int, navController: NavController) {
                         }
                     }
 
+                    // Who has it
+                    a.contactName?.takeIf { it.isNotBlank() }?.let { user ->
+                        item {
+                            Text("Used by", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+                        }
+                        item {
+                            com.foleyit.itflow.ui.screens.clients.PersonCard(
+                                Contact(id = 0, name = user, title = null, email = null, phone = a.contactPhone, extension = null, client = a.client)
+                            )
+                        }
+                    }
+
                     // Details
                     item {
                         Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
@@ -116,9 +133,6 @@ fun AssetDetailScreen(id: Int, navController: NavController) {
                                 AssetRow("OS", a.os)
                                 AssetRow("Location", a.locationName?.takeIf { it.isNotBlank() }
                                     ?: a.physicalLocation)
-                                AssetRow("Contact", a.contactName)
-                                if (!a.contactPhone.isNullOrBlank())
-                                    AssetRow("Phone", a.contactPhone)
                                 AssetRow("Purchase Date", fmtDate(a.purchaseDate))
                                 AssetRow("Warranty Expires", fmtDate(a.warrantyExpire))
                             }

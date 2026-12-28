@@ -1,5 +1,6 @@
 package com.foleyit.itflow.ui.screens.clients
 
+import com.foleyit.itflow.data.repo.openTicketsByDepartment
 import com.foleyit.itflow.ui.components.DepartmentTile
 import com.foleyit.itflow.ui.components.EntityRow
 import com.foleyit.itflow.ui.util.avatarInitial
@@ -27,6 +28,8 @@ fun ClientsScreen(navController: NavController) {
     val list = rememberPagedList<com.foleyit.itflow.data.api.ClientSummary> { page, q ->
         ApiClient.service().getClients(search = q, page = page)
     }
+
+    val openCounts by produceState<Map<String, Int>?>(null) { value = openTicketsByDepartment() }
 
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -56,6 +59,12 @@ fun ClientsScreen(navController: NavController) {
                             subtitle = listOfNotNull(c.city, c.state).filter { it.isNotBlank() }.joinToString(", "),
                             onClick = { navController.navigate(Screen.ClientDetail.go(c.id)) },
                             leading = { DepartmentTile(c.name, size = 44.dp) },
+                            trailing = {
+                                openCounts?.let { counts ->
+                                    val open = counts[c.name] ?: 0
+                                    StatusTag("$open open", if (open > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                                }
+                            },
                         )
                     }
                     if (ls.hasMore) {

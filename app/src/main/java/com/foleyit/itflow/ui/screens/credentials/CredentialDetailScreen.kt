@@ -245,6 +245,16 @@ fun CredentialDetailScreen(id: Int, navController: NavController) {
                 val c = state!!.getOrThrow()
                 LazyColumn(modifier = Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
+                        Surface(color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.LockOpen, null, Modifier.size(20.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text("Unlocked on this phone", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    item {
                         Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
                             Column(Modifier.padding(16.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -317,6 +327,11 @@ fun CredentialDetailScreen(id: Int, navController: NavController) {
                             }
                         }
                     }
+                    item {
+                        Text("Each view is recorded. A copied password is cleared from the clipboard after 1 minute.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
                     if (!c.note.isNullOrBlank()) {
                         item {
                             Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
@@ -338,8 +353,8 @@ fun CredentialDetailScreen(id: Int, navController: NavController) {
 private fun CredField(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
                       onCopy: (() -> Unit)? = null, onTap: (() -> Unit)? = null,
                       trailingIcon: (@Composable () -> Unit)? = null) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
@@ -349,5 +364,6 @@ private fun CredField(label: String, value: String, icon: androidx.compose.ui.gr
             trailingIcon?.invoke()
             onCopy?.let { IconButton(onClick = it, modifier = Modifier.size(32.dp)) { Icon(Icons.Outlined.ContentCopy, "Copy", Modifier.size(18.dp)) } }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }

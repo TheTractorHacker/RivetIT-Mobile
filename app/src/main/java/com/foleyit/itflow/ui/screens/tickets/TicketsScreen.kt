@@ -1,5 +1,8 @@
 package com.foleyit.itflow.ui.screens.tickets
 
+import com.foleyit.itflow.data.Capabilities
+import com.foleyit.itflow.data.LocalCapabilities
+import com.foleyit.itflow.ui.util.groupByDue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -39,6 +42,11 @@ import com.foleyit.itflow.ui.components.TicketRow
 import com.foleyit.itflow.ui.util.rememberPagedList
 import com.foleyit.itflow.ui.util.userMessage
 
+private const val SEGMENT_MINE = 0
+private const val SEGMENT_UNASSIGNED = 1
+private const val SEGMENT_OPEN = 2
+private const val SEGMENT_CLOSED = 3
+
 private fun ticketStatusColor(hex: String?): Color = try {
     Color(android.graphics.Color.parseColor(if (hex?.startsWith("#") == true) hex else "#${hex}"))
 } catch (_: Exception) { Color.Gray }
@@ -48,8 +56,8 @@ private fun ticketStatusColor(hex: String?): Color = try {
 fun TicketsScreen(navController: NavController) {
     val largeText = LocalDensity.current.fontScale >= 1.3f
     var search by rememberSaveable { mutableStateOf("") }
-    var mineOnly by rememberSaveable { mutableStateOf(false) }
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var segment by rememberSaveable { mutableIntStateOf(SEGMENT_MINE) }
+    val canScan = LocalCapabilities.current.canView(Capabilities.ASSETS)
     var priorityFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var onsiteFilter by rememberSaveable { mutableStateOf<Int?>(null) }  // null=all, 1=onsite, 0=remote
     var categoryFilter by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -63,7 +71,7 @@ fun TicketsScreen(navController: NavController) {
     val closedListState = rememberLazyListState()
     val filtersActive = priorityFilter != null || onsiteFilter != null || categoryFilter != null
 
-    val list = rememberPagedList(selectedTab, mineOnly, priorityFilter, onsiteFilter, categoryFilter, activeView,
+    val list = rememberPagedList(segment, priorityFilter, onsiteFilter, categoryFilter, activeView,
         initialQuery = search) { page, q ->
         val view = activeView
         if (view != null) {
@@ -81,8 +89,9 @@ fun TicketsScreen(navController: NavController) {
             )
         } else {
             ApiClient.service().getTickets(
-                status = if (selectedTab == 0) "open" else "closed",
-                mine = if (mineOnly) 1 else 0,
+                status = if (segment == SEGMENT_CLOSED) "closed" else "open",
+                mine = if (segment == SEGMENT_MINE) 1 else 0,
+                assigned = if (segment == SEGMENT_UNASSIGNED) "unassigned" else null,
                 search = q,
                 priority = priorityFilter?.takeIf { it.isNotBlank() },
                 onsite = onsiteFilter,
@@ -130,11 +139,11 @@ fun TicketsScreen(navController: NavController) {
                 colors = com.foleyit.itflow.ui.components.searchFieldColors(),
                 textStyle = MaterialTheme.typography.bodyMedium
             )
-            FilterChip(
-                selected = mineOnly,
-                onClick = { mineOnly = !mineOnly },
-                label = { Text("Mine", style = MaterialTheme.typography.labelMedium) }
-            )
+            if (canScan) {
+                IconButton(onClick = { navController.navigate(Screen.ScanBarcode.route) }) {
+                    Icon(Icons.Outlined.QrCodeScanner, "Scan a label")
+                }
+            }
             Box {
                 IconButton(onClick = { showFilterSheet = true }) {
                     Icon(Icons.Outlined.Tune, "Filters")
@@ -187,7 +196,7 @@ fun TicketsScreen(navController: NavController) {
             }
         }
 
-        // Segmented pill control for Open/Closed
+        // Which tickets: mine, nobody's, everyone's open ones, or the closed ones.
         Surface(
             color = MaterialTheme.colorScheme.surfaceVariant,
             shape = MaterialTheme.shapes.extraLarge,
@@ -196,11 +205,12 @@ fun TicketsScreen(navController: NavController) {
                 .padding(horizontal = 16.dp, vertical = 6.dp)
         ) {
             Row(modifier = Modifier.padding(4.dp)) {
-                listOf("Open" to 0, "Closed" to 1).forEach { (label, index) ->
-                    val selected = selectedTab == index
+                listOf("Mine" to SEGMENT_MINE, "Unassigned" to SEGMENT_UNASSIGNED, "All open" to SEGMENT_OPEN, "Closed" to SEGMENT_CLOSED)
+                    .forEach { (label, index) ->
+                    val selected = segment == index && activeView == null
                     Surface(
                         selected = selected,
-                        onClick = { selectedTab = index },
+                        onClick = { segment = index; activeViewId = null },
                         shape = MaterialTheme.shapes.extraLarge,
                         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
                         modifier = Modifier.weight(1f)
@@ -212,6 +222,7 @@ fun TicketsScreen(navController: NavController) {
                             Text(
                                 label,
                                 style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
                                         else MaterialTheme.colorScheme.onSurfaceVariant
@@ -242,37 +253,23 @@ fun TicketsScreen(navController: NavController) {
             ls.isRefreshing && ls.items.isEmpty() -> LoadingScreen()
             ls.error != null && ls.items.isEmpty() -> ErrorScreen(userMessage(ls.error), onRetry = list::retry)
             ls.items.isEmpty() -> EmptyScreen("No tickets found", Icons.Outlined.ConfirmationNumber)
-            selectedTab == 0 -> {
-                // Open tickets — grouped by status
-                val tickets = ls.items
-                // Grouped once per page of results, not on every recomposition while scrolling. groupBy keeps first-seen order.
-                val grouped = remember(tickets) { tickets.groupBy { it.status ?: "Unknown" } }
-                val statusOrder = remember(grouped) { grouped.keys.toList() }
+            segment != SEGMENT_CLOSED || activeView != null -> {
+                // A server without the "unassigned" filter returns everyone's tickets, so it is applied here too.
+                val tickets = if (segment == SEGMENT_UNASSIGNED && activeView == null) {
+                    ls.items.filter { it.assignedTo.isNullOrBlank() }
+                } else ls.items
+                val grouped = remember(tickets) { groupByDue(tickets, System.currentTimeMillis()) }
                 LazyColumn(state = openListState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = FabClearance)) {
-                    statusOrder.forEach { status ->
-                        val group = grouped[status] ?: return@forEach
-                        val color = group.firstOrNull()?.statusColor
-                        item(key = "header_$status") {
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .padding(top = 12.dp, bottom = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    color = ticketStatusColor(color),
-                                    shape = MaterialTheme.shapes.extraSmall,
-                                    modifier = Modifier.size(10.dp)
-                                ) {}
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    "$status  ·  ${group.size}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                    grouped.forEach { (group, rows) ->
+                        item(key = "header_${group.name}") {
+                            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp)) {
+                                Text(group.label, style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Text("${rows.size}", style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        items(group, key = { it.id }) { t ->
+                        items(rows, key = { it.id }) { t ->
                             TicketRow(t, onClick = { navController.navigate(Screen.TicketDetail.go(t.id)) })
                             Spacer(Modifier.height(8.dp))
                         }

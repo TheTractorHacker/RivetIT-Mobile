@@ -43,7 +43,7 @@ fun ClientDetailScreen(id: Int, navController: NavController) {
     fun loadClient() { scope.launch { clientState = runCatching { ApiClient.service().getClient(id) } } }
     LaunchedEffect(Unit) { loadClient() }
 
-    val tabs = listOf("Info", "Tickets", "Contacts", "Assets", "Locations", "Credentials", "Contracts", "Files")
+    val tabs = listOf("Overview", "Tickets", "Contacts", "Assets", "Locations", "Credentials", "Contracts", "Files")
 
     Scaffold(
         topBar = {
@@ -54,12 +54,20 @@ fun ClientDetailScreen(id: Int, navController: NavController) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
                     }
                 },
-                actions = {
-                    if (clientState?.getOrNull() != null) {
-                        TextButton(onClick = { navController.navigate(Screen.CreateTicketForClient.go(id)) }) { Text("Create ticket") }
-                    }
-                }
             )
+        },
+        bottomBar = {
+            clientState?.getOrNull()?.let { client ->
+                Button(
+                    onClick = { navController.navigate(Screen.CreateTicketForClient.go(id)) },
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 50.dp),
+                    shape = MaterialTheme.shapes.medium,
+                ) {
+                    Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("New ticket for ${client.name}", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
         }
     ) { padding ->
         when {
@@ -111,7 +119,7 @@ fun ClientDetailScreen(id: Int, navController: NavController) {
                     }
                     // Tab content
                     when (selectedTab) {
-                        0 -> ClientInfoTab(client)
+                        0 -> ClientOverviewTab(client, navController, onTab = { selectedTab = it })
                         1 -> ClientTicketsTab(id, navController)
                         2 -> ClientContactsTab(client.contacts, context)
                         3 -> ClientAssetsTab(id, navController)
@@ -145,9 +153,48 @@ private fun GradientTabIndicator(tabPositions: List<TabPosition>, selectedTabInd
     )
 }
 
+/** What a technician wants first: the numbers, who to call, what is open and what they use. */
 @Composable
-private fun ClientInfoTab(client: ClientDetail) {
+private fun ClientOverviewTab(client: ClientDetail, navController: NavController, onTab: (Int) -> Unit) {
+    val context = LocalContext.current
+    val tickets by produceState<List<TicketSummary>?>(null, client.id) {
+        value = runCatching { ApiClient.service().getClientTickets(client.id) }.getOrNull()
+    }
+    val assets by produceState<List<AssetSummary>?>(null, client.id) {
+        value = runCatching { ApiClient.service().getClientAssets(client.id) }.getOrNull()
+    }
+    val open = tickets.orEmpty().filter { it.resolvedAt.isNullOrBlank() }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile(client.openTickets.toString(), "Open tickets", Modifier.weight(1f)) { onTab(1) }
+                StatTile(client.contacts.size.toString(), "People", Modifier.weight(1f)) { onTab(2) }
+                StatTile(assets?.size?.toString() ?: "–", "Devices", Modifier.weight(1f)) { onTab(3) }
+            }
+        }
+        client.contacts.firstOrNull()?.let { main ->
+            item { OverviewHeading("Contact") }
+            item { PersonCard(main) }
+        }
+        if (open.isNotEmpty()) {
+            item { OverviewHeading("Open tickets") }
+            items(open.take(3), key = { "open-${it.id}" }) { t ->
+                TicketRow(t) { navController.navigate(Screen.TicketDetail.go(t.id)) }
+            }
+        }
+        if (!assets.isNullOrEmpty()) {
+            item { OverviewHeading("Equipment") }
+            items(assets.orEmpty().take(3), key = { "asset-${it.id}" }) { a ->
+                Card(onClick = { navController.navigate(Screen.AssetDetail.go(a.id)) }, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+                    ListItem(
+                        colors = cardListColors(),
+                        headlineContent = { Text(a.name, fontWeight = FontWeight.Medium) },
+                        supportingContent = { Text(listOfNotNull(a.type, a.model).filter { it.isNotBlank() }.joinToString(" · ")) },
+                        trailingContent = { Icon(Icons.Outlined.ChevronRight, null) },
+                    )
+                }
+            }
+        }
         if (client.address != null || client.phone != null) {
             item {
                 Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
@@ -177,6 +224,21 @@ private fun ClientInfoTab(client: ClientDetail) {
             }
         }
     }
+}
+
+@Composable
+private fun StatTile(value: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.large) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
+            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun OverviewHeading(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
 }
 
 @Composable
