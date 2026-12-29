@@ -12,8 +12,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalContext
 import com.foleyit.itflow.ui.util.generatePassword
 import com.foleyit.itflow.ui.util.openWebUrl
@@ -25,6 +23,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import com.foleyit.itflow.data.api.ApiClient
 import com.foleyit.itflow.data.api.BiometricKeyRequest
@@ -32,6 +33,7 @@ import com.foleyit.itflow.data.api.CredentialDetail
 import com.foleyit.itflow.ui.components.ErrorScreen
 import com.foleyit.itflow.ui.components.LoadingScreen
 import com.foleyit.itflow.ui.util.BiometricSigningKey
+import com.foleyit.itflow.ui.util.SensitiveClipboard
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -47,10 +49,24 @@ fun CredentialDetailScreen(id: Int, navController: NavController) {
     var enrolBusy by remember { mutableStateOf(false) }
     var enrolError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val localActivity = androidx.activity.compose.LocalActivity.current
     val snackbarHost = remember { SnackbarHostState() }
+
+    // Leaving the app drops the revealed credential: coming back needs a fresh verification. The key
+    // set-up dialog is left open so a two-factor code can be fetched from another app.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                authenticated = false
+                state = null
+                showPassword = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // challengeToken/challengeBytes for the in-flight biometric step-up, set
     // just before showing the prompt and consumed once inside
@@ -84,9 +100,9 @@ fun CredentialDetailScreen(id: Int, navController: NavController) {
                     }
                     scope.launch {
                         try {
-                            state = Result.success(
-                                ApiClient.service().getCredential(id, challenge.challengeToken, signatureB64)
-                            )
+                            val credential = ApiClient.service().getCredential(id, challenge.challengeToken, signatureB64)
+                            if (!lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+                            state = Result.success(credential)
                             authenticated = true
                         } catch (e: Exception) {
                             if (revealNeedsKeyEnrolment(e)) {
@@ -172,25 +188,8 @@ fun CredentialDetailScreen(id: Int, navController: NavController) {
     }
 
     fun copy(value: String, label: String, sensitive: Boolean = false) {
-        scope.launch {
-            val clip = android.content.ClipData.newPlainText(label, value)
-            if (sensitive) {
-                clip.description.extras = android.os.PersistableBundle().apply {
-                    putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
-                }
-            }
-            clipboard.setClipEntry(ClipEntry(clip))
-            snackbarHost.showSnackbar("$label copied")
-            if (sensitive) {
-                kotlinx.coroutines.delay(60_000)
-                val stillSameValue = clipboard.getClipEntry()?.clipData
-                    ?.takeIf { it.itemCount > 0 }
-                    ?.getItemAt(0)?.text?.toString() == value
-                if (stillSameValue) {
-                    clipboard.setClipEntry(ClipEntry(android.content.ClipData.newPlainText("", "")))
-                }
-            }
-        }
+        SensitiveClipboard.copy(context, label, value, sensitive)
+        scope.launch { snackbarHost.showSnackbar("$label copied") }
     }
 
     if (!authenticated) {
@@ -328,7 +327,7 @@ fun CredentialDetailScreen(id: Int, navController: NavController) {
                         }
                     }
                     item {
-                        Text("Each view is recorded. A copied password is cleared from the clipboard after 1 minute.",
+                        Text("Each view is recorded. A copied password is cleared from the clipboard after about a minute.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                     }

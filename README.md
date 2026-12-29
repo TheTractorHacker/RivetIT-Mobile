@@ -29,9 +29,21 @@ Download the signed APK from the latest [release](https://github.com/TheTractorH
 
 The application ID remains `com.foleyit.itflow.internal` (`.beta` for debug builds) so existing installations can update without losing their local settings. The legacy Java/Kotlin package namespace and API route names are also retained for compatibility.
 
-### Beta APK signing limitation
+### Beta signing
 
-Beta APKs are debug builds signed with the public, committed `app/debug.keystore` (password `android`) and are debuggable. Anyone can build an APK with the same application ID and signature, so install betas only from this repository's own workflow runs and treat them as test builds, not production. Releases carry only the signed APK. Planned fix: sign distributed betas with a CI-secret key (separate from the release key) and ship a non-debuggable `beta` build type. Use the signed release build for production.
+Install betas only from this repository's own workflow runs. The beta (debug) build is signed with a private key when CI has these repository secrets, and with the public `app/debug.keystore` (password `android`) otherwise. Local builds and pull request builds always use the public key unless `BETA_KEYSTORE_*` is set. Beta APKs are still debuggable, so treat them as test builds.
+
+Owner setup, once:
+
+1. Create a new key, separate from the release key, and keep a backup outside the repository:
+   `keytool -genkeypair -v -keystore beta.keystore -alias beta -keyalg RSA -keysize 4096 -validity 10000`
+2. Add the secrets (each command after the first prompts for the value):
+   `base64 -w0 beta.keystore | gh secret set BETA_KEYSTORE_BASE64`
+   `gh secret set BETA_KEYSTORE_PASSWORD`, `gh secret set BETA_KEY_ALIAS`, `gh secret set BETA_KEY_PASSWORD`
+3. Replace the beta fingerprint in the server's `assetlinks.json` with the new SHA-256 (`keytool -list -v -keystore beta.keystore -alias beta`).
+4. Uninstall the old beta before installing the first one signed with the new key; Android will not update across keys.
+
+The release job runs in the `production` environment. Under Settings, Environments, restrict it to `v*` tags, add a required reviewer, and keep the release signing secrets there rather than in repository secrets.
 
 ## Development
 

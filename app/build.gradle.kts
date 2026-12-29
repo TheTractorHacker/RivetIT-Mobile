@@ -20,16 +20,21 @@ android {
 
     signingConfigs {
         getByName("debug") {
-            // Checked-in, stable debug key (standard well-known debug password, never used for
-            // the production release identity) so every debug/beta build — local or CI — has the
-            // same signing fingerprint. Required for Digital Asset Links / passkey origin
-            // verification against the beta app's fixed fingerprint in assetlinks.json; Gradle's
-            // default auto-generated debug key is regenerated per machine/CI run and would never
-            // match.
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            // Signs the beta build. CI supplies a private key through BETA_KEYSTORE_* (see "Beta
+            // signing" in README.md). Without it the public, checked-in debug.keystore is used, which
+            // keeps local builds working but lets anyone sign an APK with the same identity.
+            val betaKeystore = System.getenv("BETA_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+            if (betaKeystore != null) {
+                storeFile = file(betaKeystore)
+                storePassword = System.getenv("BETA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("BETA_KEY_ALIAS")
+                keyPassword = System.getenv("BETA_KEY_PASSWORD")
+            } else {
+                storeFile = file("debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
         }
     }
 
