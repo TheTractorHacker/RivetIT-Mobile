@@ -113,7 +113,7 @@ jobs:
           name: rivetit-ios-${{ steps.version.outputs.name }}
           path: ios/dist/*
           retention-days: 30
-      # Only ios-v* tags: a v* tag belongs to Android, whose draft release must have a single writer.
+      # ios-v* tags only: a v* release is created by Android (single writer); attach-to-release adds to it.
       - name: Attach to GitHub Release
         if: startsWith(github.ref, 'refs/tags/ios-v')
         uses: softprops/action-gh-release@v2
@@ -210,3 +210,35 @@ jobs:
         run: |
           xcrun altool --upload-app --type ios --file dist/*-appstore.ipa \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+  # A v* release is created by the Android workflow. This job never creates or edits it: it waits
+  # for that release to exist and then adds the unsigned iOS packages to it.
+  attach-to-release:
+    name: Add the iOS packages to the v* release
+    runs-on: ubuntu-latest
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    timeout-minutes: 75
+    permissions:
+      contents: write
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: rivetit-ios-[0-9]*
+          path: dist
+          merge-multiple: true
+      - name: Wait for the Android release, then upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for i in $(seq 1 120); do
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "No release for $GITHUB_REF_NAME after 60 minutes. Re-run this job once it exists." >&2
+          exit 1
